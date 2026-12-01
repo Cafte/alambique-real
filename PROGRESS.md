@@ -75,7 +75,8 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
 
 - Probar en una pantalla táctil y con un mando reales.
 - Agrupar mallas estáticas pequeñas (frascos, postes) para bajar llamadas de dibujo si hiciera falta.
-- Desplegar en Netlify cuando el grupo lo decida (`npm run build` y `npx netlify-cli deploy --prod --dir=dist --no-build`): el enlace actual apunta a la versión 2D.
+- Publicado en GitHub Pages: https://cafte.github.io/alambique-real/ (repositorio https://github.com/Cafte/alambique-real, workflow `.github/workflows/pages.yml`).
+- Desplegar también en Netlify si el grupo lo decide (`npm run build` y `npx netlify-cli deploy --prod --dir=dist --no-build`): el enlace actual apunta a la versión 2D.
 
 ## Mapa de archivos del juego 3D
 
