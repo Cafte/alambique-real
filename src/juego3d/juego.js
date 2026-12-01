@@ -6,6 +6,7 @@ import { Inventario } from './logica/inventario.js';
 import { Banderas, Misiones } from './logica/misiones.js';
 import { Ensayo, AVISO_PREVIO } from './logica/ensayo.js';
 import { Pureza } from './logica/pureza.js';
+import { sugerencia, faseCucharon } from './logica/guia.js';
 import { crearAlmacen, AJUSTES_INICIALES } from './logica/guardado.js';
 import { OBJETOS, RECETAS } from './datos/objetos.js';
 import { ETAPAS, SECUNDARIAS, PUNTOS } from './datos/misiones.js';
@@ -39,6 +40,7 @@ export class Juego {
     this.emisores = [];
     this.pistas = new Set();
     this.mejores = {};
+    this.fallosEnsayo = {};
     this.records = {};
     this.intentos = 0;
     this.tiempoJuego = 0;
@@ -436,10 +438,23 @@ export class Juego {
     if (Math.floor(antes * 40) !== Math.floor(this.mandos[i] * 40)) this.audio.trinquete();
     if (delta !== 0 && (this.mandos[i] === 0 || this.mandos[i] === 1) && antes !== this.mandos[i]) this.audio.efecto('sfx_actuador_tope', 0.6);
     const real = this.ensayoActivo ? (i === 0 ? this.ensayo.v1 : this.ensayo.v2) : this.valvulas[i];
-    this.ui.manipular({ mando: this.mandos[i], real, nombre: i === 0 ? 'Mando de entrada v₁' : 'Mando de salida v₂' });
-    // Alejarse suelta el volante.
-    const centro = i === 0 ? new THREE.Vector3(-0.55, 1.3, 1.62) : new THREE.Vector3(4.55, 0.95, 3.32);
-    if (this.camara.position.distanceTo(centro) > 3.2) this.soltarVolante();
+    const g = this.guia;
+    this.ui.manipular({ mando: this.mandos[i], real, nombre: i === 0 ? 'Mando de entrada v₁' : 'Mando de salida v₂',
+      guia: g ? (i === 0 ? g.v1 : g.v2) : null, otra: this.puedeCambiarVolante() ? (i === 0 ? 2 : 1) : null,
+      pedirOtra: Boolean(g && g.valvula !== i + 1), tactil: this.entrada.esTactil, motivo: g?.motivo });
+    // Alejarse suelta el volante (en la cascada basta con estar cerca de cualquiera de los dos).
+    const centros = [new THREE.Vector3(-0.55, 1.3, 1.62), new THREE.Vector3(4.55, 0.95, 3.32)];
+    const cerca = (this.puedeCambiarVolante() ? centros : [centros[i]]).some((c) => this.camara.position.distanceTo(c) <= 3.2);
+    if (!cerca) this.soltarVolante();
+  }
+
+  // En el Ensayo III se pasa de un volante al otro sin caminar (Q, botón en el móvil o → en el mando).
+  puedeCambiarVolante() { return Boolean(this.ensayoActivo && this.ensayo.nivel.tanques === 2 && this.banderas.tiene('volanteMontado') && this.banderas.tiene('volante2Montado')); }
+  cambiarVolante() {
+    if (!this.manipulando || !this.puedeCambiarVolante()) return;
+    this.manipulando = this.manipulando === 1 ? 2 : 1;
+    this.audio.trinquete(); this.audio.efecto('sfx_interfaz_clic', 0.5); this.vibrar(15);
+    this.ui.emergente(this.manipulando === 1 ? 'Ahora: entrada v₁' : 'Ahora: salida v₂', 'racha');
   }
 
   // ---------- Ensayos ----------
@@ -457,9 +472,11 @@ export class Juego {
     const textos = {
       1: 'Sube la cucúrbita de 0,5 a 1,5 m y sostenla. Gira el volante de entrada (v₁).',
       2: 'Sostén 1,0 m. El sifón de la Corona extraerá esencia a mitad del ensayo.',
-      3: 'Ahora manda el segundo vaso. v₁ lo alimenta en cascada y tarda; v₂ lo vacía al instante (empieza en 1: llévala hacia 0,7). A los 75 s, baja a 0,8 m.'
+      3: 'Manda el segundo vaso. Sigue la marca dorada del volante: primero baja v₁, luego corrige con v₂ al ritmo del cucharón. Cambia de volante con Q sin moverte.'
     };
-    this.ui.mensaje(`${textos[n]} Acércate al centro de la banda para subir la racha y atiende los imprevistos (${this.entrada.esTactil ? 'toca el aviso' : 'Espacio'}).`, 7000);
+    const t = this.entrada.esTactil ? textos[n].replace('con Q', 'con el botón «Cambiar»') : textos[n];
+    const ayuda = n !== 3 && this.guiaActiva() ? ' La marca dorada del volante te indica la apertura.' : '';
+    this.ui.mensaje(`${t}${ayuda} Atiende los imprevistos (${this.entrada.esTactil ? 'toca el aviso' : 'Espacio'}).`, 8000);
   }
 
   abortarEnsayo() {
@@ -486,6 +503,7 @@ export class Juego {
     }
     if (!this.ensayo) return;
     this.actualizarPureza(dt, e);
+    this.actualizarGuia(e);
     const c = e.nivel.criterio, mejora = (id) => this.banderas.tiene(`pagina_${id}`);
     const alarma = e.estadoAlarma.some((a) => a.HH) ? 'hh' : e.estadoAlarma.some((a) => a.H) ? 'h' : '';
     const nPag = PAGINAS.filter((p) => mejora(p.id)).length;
@@ -500,9 +518,24 @@ export class Juego {
       criterio: c.tipo === 'consecutivo' ? `${e.enBandaSeguido.toFixed(1).replace('.', ',')} s seguidos en banda · se necesitan ${c.segundos} s` : `${(e.progreso() * 100).toFixed(0)} % del tiempo en banda · se necesita ${c.porcentaje} %${e.nivel.falloAlarmaHH ? ' sin runa roja' : ''}`,
       estado: alarma === 'hh' ? 'Runa roja (HH): ¡la esencia se envenena!' : alarma === 'h' ? 'Runa ámbar (H): nivel alto' : e.perturbacionActiva ? 'El sifón está extrayendo esencia' : '',
       claseEstado: alarma,
+      consejo: this.guia ? { texto: this.guia.motivo, valvula: this.guia.valvula, valor: this.guia.valvula === 1 ? this.guia.v1 : this.guia.v2, tendencia: this.guia.tendencia, cascada: e.nivel.tanques === 2 } : null,
+      cucharon: faseCucharon(e),
       pureza: { puntos: this.pureza.puntos, mult: this.pureza.mult, record: this.records[this.ensayoN] || 0 },
       medidor: { y: e.y, ref: e.referencia, tol: e.tolerancia, eq: nPag >= 4 ? (e.nivel.tanques === 1 ? e.equilibrio : null) : null }
     });
+  }
+
+  // ---------- Guía del maestro (logica/guia.js) ----------
+  // Siempre en el Ensayo III (la cascada); en I y II aparece tras el primer intento fallido.
+  guiaActiva() { return this.ensayoN === 3 || (this.fallosEnsayo[this.ensayoN] || 0) > 0; }
+  actualizarGuia(e) {
+    const antes = this.guia?.valvula;
+    this.guia = this.guiaActiva() ? sugerencia(e) : null;
+    // Si la guía pide el otro volante mientras se maneja uno, se avisa una vez.
+    if (this.guia && this.manipulando && antes && antes !== this.guia.valvula && this.guia.valvula !== this.manipulando) {
+      this.ui.emergente(`Cambia a ${this.guia.valvula === 1 ? 'v₁' : 'v₂'} (${this.entrada.esTactil ? 'botón Cambiar' : 'Q'})`, 'racha');
+      this.audio.campana(0.15);
+    }
   }
 
   // ---------- Pureza, racha e imprevistos (logica/pureza.js) ----------
@@ -587,6 +620,8 @@ export class Juego {
     this.audio.efecto(res.superado ? 'sfx_resultado_superado' : 'sfx_resultado_fallido', 0.9);
     this.audio.reproducirMusica(res.superado ? 'musica_superado' : 'musica_fallido');
     this.mejores[n] = res.superado ? res.texto : this.mejores[n];
+    if (!res.superado) this.fallosEnsayo[n] = (this.fallosEnsayo[n] || 0) + 1;
+    this.guia = null;
     if (res.superado) {
       this.banderas.poner(`ensayo${n}`);
       this.alTerminarEnsayo?.(n);
@@ -755,6 +790,7 @@ export class Juego {
     }
     let consumida = false;
     if (this.manipulando) {
+      if (this.entrada.pulsadaCodigo('KeyQ') || this.entrada.pulsada('cambiarVolante') || this.entrada.pulsadas.has('virtual:menuDerecha')) this.cambiarVolante();
       this.actualizarVolante(dt);
       if (this.entrada.pulsada('interactuar')) { this.soltarVolante(); consumida = true; }
     } else {

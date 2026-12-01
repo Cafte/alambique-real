@@ -374,3 +374,39 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
   #hud:not(.tactil-activo) .incidencia.visible { animation: aparece-der 260ms var(--ease-out) forwards; }
   #hud:not(.tactil-activo) .incidencia.urgente { animation: aparece-der 260ms var(--ease-out) forwards, temblor 0.3s linear infinite 260ms; }
 }
+
+/* ---------- Guía del maestro (Ensayo III siempre; I y II tras un fallo) ---------- */
+.ensayo .consejo { display: none; align-items: center; gap: 10px; margin-top: 8px; padding: 7px 10px; border-left: 3px solid var(--ambar); background: rgba(240, 180, 74, 0.1); font-size: 14px; line-height: 1.3; }
+.ensayo .consejo.visible { display: flex; }
+.ensayo .consejo .flecha { flex: none; min-width: 28px; height: 28px; padding: 0 4px; display: grid; place-items: center; border-radius: 14px; background: var(--ambar); color: #1a120c; font-size: 13px; }
+.ensayo .consejo.sube { border-left-color: #ff9b84; }
+.ensayo .consejo.baja { border-left-color: #8fc5ff; }
+.ensayo .cucharon { display: none; margin-top: 6px; font-size: 12.5px; color: var(--texto-tenue); }
+.ensayo .cucharon.visible { display: block; }
+.ensayo .cucharon.saca .fase { color: #8fc5ff; }
+.ensayo .cucharon:not(.saca) .fase { color: #ffb39e; }
+.ensayo .cucharon .ciclo { display: block; height: 3px; margin-top: 4px; background: rgba(255, 255, 255, 0.08); border-radius: 2px; overflow: hidden; }
+.ensayo .cucharon .ciclo i { display: block; height: 100%; background: currentColor; opacity: 0.6; transition: width 300ms linear; }
+.manipular .medidor div { overflow: visible; }
+.marca-guia { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; border-radius: 2px; background: #ffd27a; box-shadow: 0 0 8px rgba(255, 210, 122, 0.9); display: none; z-index: 3; transition: left 200ms var(--ease-out); }
+.marca-guia.visible { display: block; }
+.deslizador .riel .marca-guia { top: -6px; bottom: -6px; width: 6px; margin-left: -3px; }
+.manipular.en-guia .marca-guia { background: var(--verdin); box-shadow: 0 0 10px var(--verdin); }
+.manipular .guia-volante { display: none; flex-basis: 100%; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.manipular .guia-volante.visible { display: flex; }
+.manipular .guia-volante .texto-guia { color: #ffd27a; }
+.manipular.en-guia .guia-volante .texto-guia { color: var(--verdin); }
+.manipular .guia-volante .cambiar { pointer-events: auto; touch-action: manipulation; padding: 6px 12px; border: 1px solid var(--laton-tenue); border-radius: 16px; background: rgba(12, 9, 7, 0.75); color: var(--laton); font-size: 13px; }
+.manipular .guia-volante .cambiar.pide { border-color: var(--ambar); color: #ffe1a6; animation: llamada 1.4s var(--ease-out) infinite; }
+.manipular { flex-wrap: wrap; }
+@media (prefers-reduced-motion: reduce) { .manipular .guia-volante .cambiar.pide { animation: none; } }
+
+/* Táctil: el deslizador ya muestra mando y vástago; el consejo va en la línea de la guía del volante. */
+.tactil-activo .manipular .medidor { display: none; }
+#hud.tactil-activo.manipulando .ensayo .consejo { display: none; }
+.tactil-activo .manipular .guia-volante { font-size: 12.5px; }
+@media (max-height: 460px) {
+  #hud.tactil-activo.manipulando .ensayo .criterio { display: none; }
+  .tactil-activo .ensayo .pureza { margin-top: 4px; }
+  .tactil-activo .ensayo .banda { margin-top: 5px; }
+}

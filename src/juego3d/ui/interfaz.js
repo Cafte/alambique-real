@@ -67,15 +67,18 @@ export class Interfaz {
           <div class="banda" aria-hidden="true"><span class="zona"></span><span class="centro"></span><span class="eq"></span><span class="aguja"></span></div>
           <div class="pureza"><span class="puntos">0</span><span class="mult">×1</span><span class="record"></span></div>
           <div class="barra"><i></i><span class="umbral"></span></div>
-          <div class="fila"><span class="criterio"></span></div><div class="estado"></div></div>
+          <div class="fila"><span class="criterio"></span></div><div class="estado"></div>
+          <div class="cucharon"><span class="fase"></span><span class="ciclo"><i></i></span></div>
+          <div class="consejo"><b class="flecha"></b><span></span></div></div>
         <div class="emergentes"></div>
         <button class="incidencia" data-accion="atender"><span class="anillo"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><b></b></span><span class="txt"><strong></strong><em></em></span></button>
-        <div class="manipular"><div class="medidor"><span>Mando</span><div><i class="mando"></i></div><b class="tmando"></b></div>
+        <div class="manipular"><div class="medidor"><span>Mando</span><div><i class="mando"></i><span class="marca-guia"></span></div><b class="tmando"></b></div>
           <div class="medidor"><span>Vástago (real)</span><div><i class="real"></i></div><b class="treal"></b></div>
           <div class="teclas">Ratón ↔, rueda o <kbd>A</kbd>/<kbd>D</kbd> para girar<br><kbd>E</kbd> soltar el volante</div>
           <div class="deslizador" data-tactil-propio><button class="paso" data-paso="-1" aria-label="Cerrar un poco">−</button>
-            <div class="riel"><i class="real"></i><i class="mando"></i><span class="pomo"></span><span class="marcas"></span></div>
-            <button class="paso" data-paso="1" aria-label="Abrir un poco">+</button></div></div>
+            <div class="riel"><i class="real"></i><i class="mando"></i><span class="marca-guia"></span><span class="pomo"></span><span class="marcas"></span></div>
+            <button class="paso" data-paso="1" aria-label="Abrir un poco">+</button></div>
+          <div class="guia-volante"><span class="texto-guia"></span><button class="cambiar" data-tactil-propio></button></div></div>
         <div class="tactil"><div class="palanca"><div class="palanca-pomo"></div><span class="palanca-et">Correr</span></div>
           <div class="arriba">${botonTactil('inventario', 'Alforja')}${botonTactil('diario', 'Diario')}${botonTactil('farol', 'Farol')}${botonTactil('pausa', 'Pausa')}</div>
           <div class="botones">${botonTactil('correr', 'Correr')}${botonTactil('agacharse', 'Agachar')}${botonTactil('saltar', 'Saltar')}${botonTactil('interactuar', 'Usar')}</div></div>
@@ -96,6 +99,7 @@ export class Interfaz {
     this.objetivoEl = $('.objetivo'); this.avisosEl = $('.avisos'); this.subtituloEl = $('.subtitulo'); this.salaEl = $('.sala');
     this.ensayoEl = $('.ensayo'); this.manipEl = $('.manipular'); this.destelloEl = $('.destello');
     this.instalarDeslizador();
+    $('.guia-volante .cambiar').addEventListener('pointerdown', (e) => { e.preventDefault(); this.J.cambiarVolante?.(); });
     for (const capa of document.querySelectorAll('.capa .velo')) capa.addEventListener('click', () => { const id = capa.parentElement.id; if (['capa-inventario', 'capa-diario', 'capa-nota'].includes(id)) this.J.cerrarCapa(); });
   }
 
@@ -202,6 +206,21 @@ export class Interfaz {
     txt(q.estado, d.estado || '');
     const claseEstado = `estado ${d.claseEstado || ''}`;
     if (q.estado.className !== claseEstado) q.estado.className = claseEstado;
+    const cons = this.refsConsejo ||= { caja: $('.consejo', el), flecha: $('.consejo .flecha', el), texto: $('.consejo span', el), cuch: $('.cucharon', el), fase: $('.cucharon .fase', el), ciclo: $('.cucharon .ciclo i', el) };
+    cons.caja.classList.toggle('visible', Boolean(d.consejo));
+    if (d.consejo) {
+      const c = d.consejo, nombre = c.valvula === 1 ? 'v₁' : 'v₂';
+      txt(cons.flecha, c.cascada ? nombre : '→');
+      txt(cons.texto, `${c.texto} · lleva ${c.cascada ? nombre : 'v₁'} a ${num(c.valor)}`);
+      const clase = `consejo visible ${c.tendencia > 0 ? 'sube' : c.tendencia < 0 ? 'baja' : 'quieto'}`;
+      if (cons.caja.className !== clase) cons.caja.className = clase;
+    }
+    cons.cuch.classList.toggle('visible', Boolean(d.cucharon));
+    if (d.cucharon) {
+      txt(cons.fase, `${d.cucharon.saca ? 'El cucharón SACA esencia ↓' : 'El cucharón METE esencia ↑'} · cambia en ${Math.ceil(d.cucharon.restante)} s`);
+      cons.cuch.classList.toggle('saca', d.cucharon.saca);
+      estilo(cons.ciclo, 'width', `${(100 * d.cucharon.restante / 20).toFixed(0)}%`);
+    }
     if (d.pureza) {
       txt(q.puntos, Math.round(d.pureza.puntos).toLocaleString('es-CO'));
       const mult = $('.mult', el);
@@ -261,6 +280,18 @@ export class Interfaz {
     estilo(m.mando, 'width', `${(d.mando * 100).toFixed(1)}%`);
     estilo(m.real, 'width', `${(d.real * 100).toFixed(1)}%`);
     txt(m.tmando, num(d.mando)); txt(m.treal, num(d.real)); txt(m.nombre, d.nombre);
+    const gv = this.refsGuia ||= { marcas: [...this.manipEl.querySelectorAll('.marca-guia')], caja: $('.guia-volante', this.manipEl), texto: $('.texto-guia', this.manipEl), boton: $('.guia-volante .cambiar', this.manipEl) };
+    const hayGuia = d.guia != null;
+    for (const mg of gv.marcas) { mg.classList.toggle('visible', hayGuia); if (hayGuia) estilo(mg, 'left', `${(d.guia * 100).toFixed(1)}%`); }
+    const cerca = hayGuia && Math.abs(d.guia - d.mando) <= 0.03;
+    this.manipEl.classList.toggle('en-guia', cerca);
+    gv.caja.classList.toggle('visible', hayGuia || Boolean(d.otra));
+    const corto = d.nombre.split(' ').at(-1);
+    const msg = !hayGuia ? '' : d.pedirOtra ? (cerca ? '✓ Listo: ahora cambia al otro volante' : 'La guía pide el otro volante') : cerca ? '✓ En la marca' : `${d.guia > d.mando ? 'Abre' : 'Cierra'} hasta la marca (${num(d.guia)})`;
+    txt(gv.texto, d.tactil ? `${corto}${msg ? ` · ${msg}` : ''}${d.motivo && !cerca && !d.pedirOtra ? ` — ${d.motivo}` : ''}` : msg);
+    gv.boton.style.display = d.otra ? '' : 'none';
+    txt(gv.boton, d.otra ? `Cambiar a v${d.otra === 1 ? '₁' : '₂'}${d.tactil ? '' : ' · Q'}` : '');
+    gv.boton.classList.toggle('pide', Boolean(d.pedirOtra));
   }
 
   // ---------- Capas ----------

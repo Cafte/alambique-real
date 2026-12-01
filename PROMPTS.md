@@ -2019,3 +2019,15 @@ es caundo entro al link nbo me deja dar continuar se queda quieto
 - Optimización: sombras en el título cada 6 cuadros en vez de en cada uno (solo se mueve la cámara); el HUD del ensayo y del volante solo escribe en el DOM lo que cambia (de unas 15 escrituras por cuadro a 1 o 2); sin `backdrop-filter` en los botones táctiles (en el móvil obligaba a recomponer el desenfoque sobre el 3D en cada cuadro).
 - Incluye también el arreglo de la entrada 105 (app en ventana normal), que no se había subido.
 - Verificado con `npm run preview`: con el aviso de instalación simulado el menú se dibuja una vez, aparece «Instalar en el dispositivo» y «Continuar» entra en la partida; las etapas de la historia, la historia terminada y guardados con objetos raros cargan sin errores; ensayo con HUD correcto. `npm run build` sin errores.
+
+## 107. El Ensayo III es frustrante: que el jugador entienda qué hacer
+
+```
+ESE NIVEK NO KO SIENTO TAN DINAMICO deberis poner algo poara que el jugador entienda que debe hacer y se mas dinamico ganrlo y no tan frustrante
+```
+
+- Sin tocar el modelo ni `niveles.json` (el criterio sigue siendo 70 % en banda), se añadió una capa de ayuda: `src/juego3d/logica/guia.js` calcula a qué valor llevar cada volante (apertura de equilibrio para el objetivo, compensación del cucharón o del sifón y corrección proporcional al error; en la cascada se adelanta 5 s al cambio de receta) y qué volante tocar.
+- En el HUD: marca dorada en el medidor y el deslizador del volante (se pone verde al llegar), texto «Abre/Cierra hasta la marca», consejo con el porqué («El vaso sube: abre la salida»), y el ritmo del cucharón («SACA esencia · cambia en 7 s» con barra). Cambio de volante sin caminar en el Ensayo III: Q, botón «Cambiar a v₁/v₂» en el móvil o → en el mando; la guía avisa cuándo cambiar.
+- La guía está siempre en el Ensayo III; en I y II aparece tras el primer intento fallido.
+- Antes, en simulación, «no tocar nada» daba 10 % y corregir a pasos pequeños 30–37 %. Un jugador simulado que sigue la guía con 1 s de reacción, mano lenta y un volante a la vez supera los tres ensayos (III con 94 %). Pruebas nuevas en `test/guia.test.js` (88 en total).
+- Verificado en el navegador en escritorio (Q) y en vista de teléfono (botón Cambiar, deslizador con marca). `npm run build` sin errores.
