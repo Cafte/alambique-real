@@ -233,7 +233,12 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .tactil .arriba { position: fixed; right: 18px; top: 18px; display: flex; gap: 10px; pointer-events: auto; }
 .tactil .arriba button { padding: 8px 12px; border: 1px solid var(--laton-tenue); background: rgba(12, 9, 7, 0.6); color: var(--laton); border-radius: 2px; font-size: 13px; }
 #hud .tactil { pointer-events: auto; }
-.tactil-activo #hud { pointer-events: auto; }
+/* En táctil el HUD entero recibe los toques (palanca a la izquierda, mirar en el resto). La clase
+   está en el propio #hud: antes se escribía «.tactil-activo #hud» y nunca se aplicaba, así que
+   los toques iban al lienzo y ni la cámara ni la palanca respondían en un teléfono real. */
+#hud.tactil-activo { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#hud.tactil-activo.oculto { pointer-events: none; }
+.tactil button { touch-action: manipulation; }
 
 @media (prefers-reduced-motion: reduce) {
   .capa.visible .panel, .capa.visible .papel, .objetivo.nuevo p { animation: none; }

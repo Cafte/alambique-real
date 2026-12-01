@@ -70,6 +70,8 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
 - (01-12-2026) Pruebas de lo que faltaba: saltos reales por las cajas hasta las páginas del armario y de la galería (y bajar sin quedar atrapado), agacharse bajo la estantería caída de la bodega; mando simulado (`navigator.getGamepads`) y vista móvil táctil. Error grave: con mando no se podía usar ningún menú (ni empezar partida). Ahora la cruceta mueve el foco, A pulsa, B vuelve (como Esc), Y/Select cierran inventario y diario, y A/B cierran las notas; los deslizadores y listas de ajustes se cambian con izquierda/derecha. En táctil: la ayuda de la mira dice «Usar», el farol se acerca al centro en pantallas verticales y los mensajes hablan de botones, no de teclas.
 - (01-12-2026) Guía del inventario: al guardar el primer objeto se explica cómo abrirlo (teclado, mando o táctil) y para qué sirve; recordatorio fijo de teclas abajo a la izquierda (Inventario, Diario, Farol, Pausa) que se actualiza si se reasignan.
 
+- (01-12-2026) En un teléfono real no giraba la cámara ni andaba la palanca (los botones sí): la regla CSS «.tactil-activo #hud» nunca se aplicaba porque la clase está en el propio #hud, así que el HUD seguía con `pointer-events: none` y los toques iban al lienzo. Ahora `#hud.tactil-activo` recibe los toques (con `touch-action: none`). La prueba anterior enviaba los toques directamente al HUD y no lo detectó; la nueva usa `elementFromPoint`, como un dedo real.
+
 ## Verificación realizada
 
 - `npm test`: **77/77** (65 originales + 12 nuevas en `test/juego3d.test.js`: colisiones, escalones, viga, inventario, acertijos, misiones, historia completa por banderas, ensayos I y II con el modelo, desborde, guardado).

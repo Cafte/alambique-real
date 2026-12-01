@@ -1950,3 +1950,15 @@ tambien pon algo que enseñe como ablir el inventario
 - Vista móvil táctil: palanca, mirar, botones y Usar funcionan; la ayuda dice «Usar», el farol se ve en pantallas verticales y los mensajes nombran botones.
 - Inventario: mensaje al guardar el primer objeto (cómo abrirlo según el control y para qué sirve) y recordatorio fijo de teclas en el HUD.
 - `npm test` 77/77 y `npm run build` sin errores.
+
+---
+
+## 101. En el móvil no se mueve la cámara
+
+```
+en el movil no hagarra el tactil o se alos botones sirven pero mover la camara no
+```
+
+- Causa: `#hud` tenía `pointer-events: none` y la regla que lo activaba en táctil («.tactil-activo #hud») no coincidía nunca (la clase está en el mismo #hud). Los toques fuera de los botones caían en el lienzo, sin control táctil: ni mirar ni la palanca funcionaban en un teléfono real.
+- Corregido en `src/juego3d/ui/estilo.css` (`#hud.tactil-activo` con `pointer-events: auto` y `touch-action: none`; botones con `touch-action: manipulation`).
+- Verificado en vista móvil con toques enviados al elemento bajo el dedo (`elementFromPoint`): mirar, palanca, dos dedos a la vez, botones, notas y título. `npm test` 77/77 y `npm run build` sin errores.
