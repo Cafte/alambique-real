@@ -57,7 +57,8 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .sala.visible { opacity: 0.9; }
 
 /* Panel del ensayo: un instrumento de latón, no un tablero. */
-.ensayo { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: min(520px, 92vw); padding: 12px 18px 14px; background: var(--obsidiana); border: 1px solid var(--laton-tenue); border-top: 2px solid var(--laton); border-radius: 2px; display: none; }
+/* El panel del ensayo va en la esquina superior izquierda: en el centro tapaba el tubo graduado del alambique. */
+.ensayo { position: absolute; left: 24px; top: 18px; width: min(400px, calc(100vw - 48px)); padding: 12px 18px 14px; background: var(--obsidiana); border: 1px solid var(--laton-tenue); border-top: 2px solid var(--laton); border-radius: 2px; display: none; }
 .ensayo.visible { display: block; }
 .ensayo .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .ensayo h3 { margin: 0; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--laton); font-weight: 600; }
@@ -74,7 +75,8 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .ensayo .estado.hh { color: var(--brasa); animation: latido 0.6s steps(2) infinite; }
 @keyframes latido { 50% { opacity: 0.45; } }
 
-.manipular { position: absolute; left: 50%; bottom: 8vh; transform: translateX(-50%); display: none; gap: 22px; align-items: center; padding: 10px 18px; background: var(--obsidiana); border: 1px solid var(--laton-tenue); border-radius: 2px; font-size: 14px; }
+/* Abajo a la derecha: en el centro se montaba sobre los mensajes y tapaba la base del alambique. */
+.manipular { position: absolute; right: 24px; bottom: 24px; display: none; gap: 22px; align-items: center; padding: 10px 18px; background: var(--obsidiana); border: 1px solid var(--laton-tenue); border-radius: 2px; font-size: 14px; }
 .manipular.visible { display: flex; }
 .manipular .medidor { display: grid; gap: 4px; min-width: 150px; }
 .manipular .medidor span { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--texto-tenue); }
@@ -244,4 +246,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .tactil-activo .objetivo { top: 74px; left: 18px; }
 .tactil-activo .avisos { top: 74px; right: 14px; }
 .tactil-activo .ensayo { top: 132px; }
-#hud.en-ensayo .avisos { top: 160px; }
+@media (max-width: 900px) {
+  #hud.en-ensayo .avisos { top: 160px; }
+  .manipular { right: 50%; transform: translateX(50%); bottom: 10px; gap: 14px; }
+}

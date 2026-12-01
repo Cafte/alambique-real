@@ -9,7 +9,7 @@ export const AJUSTES_INICIALES = Object.freeze({
   teclas: {
     avanzar: 'KeyW', retroceder: 'KeyS', izquierda: 'KeyA', derecha: 'KeyD',
     saltar: 'Space', agacharse: 'KeyC', correr: 'ShiftLeft', interactuar: 'KeyE',
-    inventario: 'Tab', diario: 'KeyJ'
+    inventario: 'Tab', diario: 'KeyJ', farol: 'KeyF'
   }
 });
 

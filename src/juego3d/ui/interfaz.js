@@ -46,7 +46,7 @@ export class Interfaz {
           <div class="medidor"><span>Vástago (real)</span><div><i class="real"></i></div><b class="treal"></b></div>
           <div class="teclas">Ratón ↔, rueda o <kbd>A</kbd>/<kbd>D</kbd> para girar<br><kbd>E</kbd> soltar el volante</div></div>
         <div class="tactil"><div class="palanca"><div class="palanca-pomo"></div></div>
-          <div class="arriba"><button data-accion="inventario">Inventario</button><button data-accion="diario">Diario</button><button data-accion="pausa">Pausa</button></div>
+          <div class="arriba"><button data-accion="inventario">Inventario</button><button data-accion="diario">Diario</button><button data-accion="farol">Farol</button><button data-accion="pausa">Pausa</button></div>
           <div class="botones"><button data-accion="agacharse">Agachar</button><button data-accion="saltar">Saltar</button><button data-accion="interactuar">Usar</button></div></div>
       </div>
       <div class="destello"></div>
@@ -299,7 +299,7 @@ export class Interfaz {
         juego: rango('sensibilidad', 'Sensibilidad del ratón', 0.2, 3, 0.05, (v) => Number(v).toFixed(2)) + inter('invertirY', 'Invertir eje vertical') + rango('fov', 'Campo de visión', 55, 100, 1, (v) => `${v}°`) + inter('balanceo', 'Balanceo de la cámara al caminar') + inter('reducirMovimiento', 'Reducir movimiento', 'Quita balanceo, sacudidas y destellos'),
         graficos: `<label class="opcion"><span>Calidad<small>Resolución interna, partículas y sombras</small></span><select data-k="calidad"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></label>` + inter('sombras', 'Sombras', 'Se aplica al volver a cargar la página'),
         sonido: rango('musica', 'Música', 0, 1, 0.05, pct) + rango('efectos', 'Efectos', 0, 1, 0.05, pct) + rango('ambiente', 'Ambiente', 0, 1, 0.05, pct),
-        controles: ACCIONES.map((a) => `<div class="opcion"><span>${NOMBRES_ACCION[a]}</span><button class="boton tecla" data-tecla="${a}">${nombreTecla(ajustes.teclas[a])}</button></div>`).join('') + '<p class="ayuda-inv">Pulsa un botón y luego la tecla nueva. También: <kbd>Ctrl</kbd> agacharse, flechas para moverse, <kbd>I</kbd> inventario, clic izquierdo para interactuar, <kbd>Esc</kbd> pausa. Mando: sticks, A saltar, B agacharse, X usar, Y inventario, Start pausa.</p><button class="boton" data-reset>Restaurar teclas</button>'
+        controles: ACCIONES.map((a) => `<div class="opcion"><span>${NOMBRES_ACCION[a]}</span><button class="boton tecla" data-tecla="${a}">${nombreTecla(ajustes.teclas[a])}</button></div>`).join('') + '<p class="ayuda-inv">Pulsa un botón y luego la tecla nueva. También: flechas para moverse, <kbd>I</kbd> inventario, clic izquierdo para interactuar, <kbd>Esc</kbd> pausa. Mando: sticks, A saltar, B agacharse, X usar, Y inventario, cruceta arriba farol, Start pausa.</p><button class="boton" data-reset>Restaurar teclas</button>'
       };
       panel.innerHTML = `<span class="kicker">Configuración</span><h2>Ajustes</h2><button class="cerrar">Volver · Esc</button>
         <div class="pestanas">${[['juego', 'Juego'], ['graficos', 'Gráficos'], ['sonido', 'Sonido'], ['controles', 'Controles']].map(([k, t]) => `<button data-p="${k}" class="${k === pestana ? 'activa' : ''}">${t}</button>`).join('')}</div>${cuerpos[pestana]}`;

@@ -297,7 +297,7 @@ export function crearHistoria(J) {
   sinc(() => { if (tiene('fugaReparada')) { alivio.resuelto = true; alivio.cerradas = [true, true, true]; } });
 
   // ===================== TALLER =====================
-  const volante = crearVolante(0.2); volante.rotation.x = -Math.PI / 2; volante.position.set(-12, 1.0, 0.8);
+  const volante = crearVolante(0.2); volante.rotation.x = -Math.PI / 2; volante.position.set(-12, 1.1, 0.8); // encima del soporte (antes quedaba hundido en él y tapaba el centro)
   C.caja(-12, 0.95, 0.8, 0.2, 0.12, 0.25, M.hierro, { colision: false });
   recogible(volante, { id: 'volante', bandera: 'tieneVolante', texto: 'Tomar el volante de bronce' });
   nota(new THREE.Vector3(-13.6, 0.96, 0.9));
@@ -368,7 +368,7 @@ export function crearHistoria(J) {
     const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.07), [M.madera, M.madera, M.madera, M.madera, new THREE.MeshStandardMaterial({ map: texturaSimbolo(id, `#${new THREE.Color(color).getHexString()}`, '#1a120c') }), M.madera]);
     l.position.set(-0.2, 1.55, 0.35 + i * 0.32); l.rotation.y = -Math.PI / 2; estanteria.piv.add(l);
     reg(l, {
-      texto: () => (secuencia.abierta ? null : `Tirar del libro con el signo de ${{ sol: 'el Sol', luna: 'la Luna', venus: 'Venus', marte: 'Marte', saturno: 'Saturno' }[id]}`),
+      texto: () => (secuencia.abierta ? null : `Tirar del libro con el signo ${{ sol: 'del Sol', luna: 'de la Luna', venus: 'de Venus', marte: 'de Marte', saturno: 'de Saturno' }[id]}`),
       usar: () => {
         const r = secuencia.tirar(id); J.audio.chasquidoGrave(0.3);
         tween(l.position, 'x', -0.32, 0.2);

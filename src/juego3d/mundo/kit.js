@@ -185,6 +185,24 @@ export class Constructor {
   }
 }
 
+// Farol de mano: base y tapa de latón, cristal, vela con llama y asa. Mide unos 25 cm; se escala
+// al colgarlo de la cámara.
+export function crearFarolMano() {
+  const M = materiales();
+  const g = new THREE.Group();
+  const add = (geo, mat, y, rot) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; if (rot) m.rotation.set(...rot); g.add(m); return m; };
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.025, 12), M.laton, 0);
+  add(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 12, 1, true), M.vidrio, 0.075);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; const v = add(new THREE.CylinderGeometry(0.005, 0.005, 0.12, 4), M.laton, 0.075); v.position.x = Math.cos(a) * 0.054; v.position.z = Math.sin(a) * 0.054; }
+  add(new THREE.CylinderGeometry(0.035, 0.065, 0.04, 12), M.laton, 0.155);
+  add(new THREE.CylinderGeometry(0.012, 0.018, 0.02, 8), M.laton, 0.185);
+  add(new THREE.TorusGeometry(0.035, 0.005, 6, 16, Math.PI), M.laton, 0.2);
+  add(new THREE.CylinderGeometry(0.014, 0.016, 0.05, 8), M.cera, 0.04);
+  const llama = add(new THREE.SphereGeometry(0.011, 8, 6), M.llama, 0.08); llama.scale.set(1, 1.9, 1);
+  g.traverse((m) => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } });
+  return { g, llama };
+}
+
 // Volante de válvula: aro + radios + cubo. Devuelve un grupo que gira sobre su eje z local.
 export function crearVolante(radio = 0.28, mat = materiales().bronce, radios = 5) {
   const g = new THREE.Group();

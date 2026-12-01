@@ -132,10 +132,10 @@ export class Ensayo {
     if (this.nivel.criterio.tipo === 'consecutivo') {
       const valor = Math.max(ev.valor, this.enBandaSeguido);
       superado = valor >= this.nivel.criterio.segundos && !desborde;
-      texto = `${valor.toFixed(1)} s seguidos en banda de ${this.nivel.criterio.segundos} s`;
+      texto = `${valor.toFixed(1).replace('.', ',')} s seguidos en banda de ${this.nivel.criterio.segundos} s`;
     } else {
       superado = ev.superado && this.t >= this.nivel.duracion && !desborde;
-      texto = `${ev.valor.toFixed(1)} % del tiempo en banda (mínimo ${this.nivel.criterio.porcentaje} %)`;
+      texto = `${ev.valor.toFixed(1).replace('.', ',')} % del tiempo en banda (mínimo ${this.nivel.criterio.porcentaje} %)`;
     }
     let motivo = null;
     if (desborde) motivo = 'desborde';

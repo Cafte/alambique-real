@@ -1,9 +1,9 @@
 // Entrada unificada: teclado + ratón con bloqueo de puntero, controles táctiles y gamepad.
 // Las acciones se consultan por nombre; las teclas vienen de los ajustes (reasignables).
-export const ACCIONES = ['avanzar', 'retroceder', 'izquierda', 'derecha', 'saltar', 'agacharse', 'correr', 'interactuar', 'inventario', 'diario'];
+export const ACCIONES = ['avanzar', 'retroceder', 'izquierda', 'derecha', 'saltar', 'agacharse', 'correr', 'interactuar', 'inventario', 'diario', 'farol'];
 export const NOMBRES_ACCION = {
   avanzar: 'Avanzar', retroceder: 'Retroceder', izquierda: 'Izquierda', derecha: 'Derecha', saltar: 'Saltar',
-  agacharse: 'Agacharse', correr: 'Correr', interactuar: 'Interactuar / girar', inventario: 'Inventario', diario: 'Diario'
+  agacharse: 'Agacharse', correr: 'Correr', interactuar: 'Interactuar / girar', inventario: 'Inventario', diario: 'Diario', farol: 'Alzar / bajar el farol'
 };
 
 export function nombreTecla(code) {
@@ -147,6 +147,7 @@ export class Entrada {
     if (flanco(3)) this.virtual('inventario');
     if (flanco(8)) this.virtual('diario');
     if (flanco(9)) this.virtual('pausa');
+    if (flanco(12)) this.virtual('farol');
     if (botones[4]) this.rueda -= 8 * dt; if (botones[5]) this.rueda += 8 * dt;
     this.gamepad.botones = botones; this.gamepad.previos = botones;
   }

@@ -63,6 +63,10 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
 - (01-12-2026) Notas abiertas sin estado de capa (puerta principal, placa del péndulo, páginas del Códice): E volvía a interactuar y Esc abría la pausa. Todas pasan por `J.leer()`, que suelta el ratón. Ctrl ya no agacha (Ctrl+W cerraba la pestaña).
 - (01-12-2026) Rendimiento (Intel HD 620): grupo fijo de luces puntuales (`motor/luces.js`, 4/6/9 según calidad, antes ~24 por píxel), sombras recalculadas solo cuando algo se mueve, arquitectura y decoración fusionadas por sala y material (llamadas de dibujo ~730 → ~355 en el vestíbulo y ~655 → ~265 en el salón), materiales de muros compartidos y resolución dinámica (baja hasta 60 % si el juego cae de 45 FPS). PCFSoftShadowMap (retirado en Three) → PCFShadowMap; THREE.Clock → THREE.Timer.
 
+- (01-12-2026) Recorrido completo con interacciones reales (apuntar + E, cargar objetos, inventario, ensayos con un control tipo jugador): prólogo, actos I–III, los tres ensayos (Ensayo III superado con 89,6 % anticipando el cambio de receta y dejando v₂ cerca de 0,7), las 6 páginas, el péndulo, los dos finales con matiz y epílogo, y caminando entre todas las salas. Errores corregidos: el volante de bronce del taller quedaba hundido en su soporte (solo se podía tomar apuntando al aro); el final borraba la partida (ahora queda el punto de control previo a la decisión, para ver el otro final); textos «del Sol» y coma decimal en el resultado de los ensayos.
+- (01-12-2026) Interfaz: el panel del ensayo pasa a la esquina superior izquierda (tapaba el tubo graduado al manipular el volante) y el del volante a la esquina inferior derecha (pisaba los mensajes).
+- (01-12-2026) Farol de mano (F, cruceta arriba en el mando, botón «Farol» en táctil): farol de latón con vela en la mano izquierda; alzado alumbra 13 (alcance 16 m) con parpadeo de llama, bajado vuelve al farol tenue de antes.
+
 ## Verificación realizada
 
 - `npm test`: **77/77** (65 originales + 12 nuevas en `test/juego3d.test.js`: colisiones, escalones, viga, inventario, acertijos, misiones, historia completa por banderas, ensayos I y II con el modelo, desborde, guardado).

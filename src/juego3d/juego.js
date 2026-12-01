@@ -9,7 +9,7 @@ import { crearAlmacen, AJUSTES_INICIALES } from './logica/guardado.js';
 import { OBJETOS, RECETAS } from './datos/objetos.js';
 import { ETAPAS, SECUNDARIAS, PUNTOS } from './datos/misiones.js';
 import { INTRO, NOTAS, MEJORAS, FINALES, MENSAJES, PAGINAS } from './datos/textos.js';
-import { Constructor } from './mundo/kit.js';
+import { Constructor, crearFarolMano } from './mundo/kit.js';
 import { construirEscenario, salaEn, SALAS } from './mundo/escenario.js';
 import { Alambique } from './mundo/alambique.js';
 import { crearHistoria } from './mundo/historia.js';
@@ -75,6 +75,14 @@ export class Juego {
     this.farol = new THREE.PointLight(0xffb070, 7, 11, 1.6);
     this.farol.position.set(0.25, -0.2, 0.1);
     this.camara.add(this.farol);
+    // Farol de mano (F): visible abajo a la izquierda; alzado alumbra el doble y más lejos.
+    const fm = crearFarolMano();
+    this.farolMano = fm.g; this.llamaFarol = fm.llama;
+    this.farolMano.scale.setScalar(0.42);
+    this.farolMano.position.set(-0.16, -0.16, -0.3);
+    this.farolMano.rotation.set(0.1, 0.25, 0.05);
+    this.camara.add(this.farolMano);
+    this.ponerFarol(true, false);
 
     this.mundo = new MundoColision();
     this.C = new Constructor(this.escena, this.mundo);
@@ -183,7 +191,7 @@ export class Juego {
       this.colocarEnPunto('vestibulo');
       this.empezarJuego();
       this.ui.sala(SALAS.vestibulo.nombre);
-      setTimeout(() => this.ui.mensaje('La carta del maestro debería estar en el atril.'), 1800);
+      setTimeout(() => this.ui.mensaje(`La carta del maestro debería estar en el atril. (${nombreTecla(this.ajustes.teclas.farol)}: alzar o bajar el farol)`), 1800);
     });
   }
 
@@ -214,6 +222,16 @@ export class Juego {
 
   bloquear() { this.liberacionIntencional = false; this.entrada.bloquear(); }
   liberar() { this.liberacionIntencional = true; this.entrada.liberar(); }
+
+  ponerFarol(alzado, sonido = true) {
+    this.farolAlzado = alzado;
+    this.farolMano.visible = alzado;
+    this.farol.position.set(...(alzado ? [-0.1, -0.04, -0.45] : [0.25, -0.2, 0.1]));
+    this.farol.distance = alzado ? 16 : 11;
+    this.farolBase = alzado ? 13 : 7;
+    this.farol.intensity = this.farolBase;
+    if (sonido) this.audio.chasquidoGrave(0.2);
+  }
 
   pausar() {
     if (this.estado !== 'jugando') return;
@@ -523,7 +541,8 @@ export class Juego {
       this.estado = 'final';
       this.liberar();
       this.ui.mostrarHud(false);
-      this.almacen.borrar();
+      // No se borra la partida: queda el último punto de control (antes de decidir), para que
+      // «Continuar» permita ver el otro final sin rejugar la historia.
       this.ui.final({ titulo: f.titulo, texto: f.texto, matiz: e2 === 'corona' ? FINALES.matizCorona : e2 === 'gremio' ? FINALES.matizGremio : '', epilogo: nPag === 6 ? FINALES.epilogo : '', tiempo: `${min} min`, paginas: nPag, intentos: this.intentos }, () => { this.ui.cerrar('capa-final'); this.mostrarTitulo(); });
     }, 1500);
   }
@@ -566,6 +585,12 @@ export class Juego {
 
     // Animaciones del mundo (siempre, para que las puertas terminen de abrirse).
     this.animaciones = this.animaciones.filter((f) => !f(dt));
+    // Llama del farol de mano.
+    if (this.farolAlzado) {
+      const k = 0.9 + 0.1 * Math.sin(t * 11) * Math.sin(t * 6.7 + 1);
+      this.farol.intensity = this.farolBase * k;
+      this.llamaFarol.scale.y = 1.7 + 0.4 * k;
+    }
     // Velas con parpadeo.
     for (const v of this.escenario.luces.velas) {
       const k = 0.85 + 0.15 * Math.sin(t * 9 + v.base * 3) * Math.sin(t * 5.3 + v.base);
@@ -602,6 +627,7 @@ export class Juego {
     this.tiempoJuego += dt;
     if (this.entrada.pulsada('inventario')) { this.abrirCapa('inventario'); return; }
     if (this.entrada.pulsada('diario')) { this.abrirCapa('diario'); return; }
+    if (this.entrada.pulsada('farol')) this.ponerFarol(!this.farolAlzado);
 
     let consumida = false;
     if (this.manipulando) {

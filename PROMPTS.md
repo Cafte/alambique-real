@@ -1922,3 +1922,16 @@ el juego tiene mucos erorres corrige todo slos errore sque tenga revisalo y corr
 - Auditoría automática en el navegador: para cada interactivo y cada etapa de la historia (25 banderas) se comprueba que se pueda apuntar desde algún sitio libre (de pie, agachado o encima de cajas). Errores encontrados y corregidos: el pedernal (caja de herramientas) y los radios (caja de la bodega) estaban tapados por el cuerpo macizo de su caja aunque se abriera la tapa; el elixir invisible en el caño tapaba la segunda esencia (el rayo chocaba con objetos ocultos; `sistemas/interaccion.js` ahora los ignora); la página del Códice sobre el armario solo se alcanzaba desde 2 sitios (alcance 3,2 m); los cajones del taller responden en todo el cajón. Probado con la tecla E real.
 - Optimización: grupo fijo de luces puntuales (`motor/luces.js`), sombras solo cuando algo se mueve, fusión de la geometría estática por sala y material (`Constructor.fusionarRegistro`), materiales de muros/suelos/techos compartidos con UV escaladas, materiales de frascos compartidos y resolución dinámica. Luces por píxel 24 → 7; llamadas de dibujo ~730 → ~355 (vestíbulo) y ~655 → ~265 (salón); en la GPU del equipo (Intel HD 620) el cuadro sincronizado bajó de ~28 ms a ~14 ms.
 - Avisos de la consola eliminados: PCFSoftShadowMap → PCFShadowMap y THREE.Clock → THREE.Timer. `npm test` 77/77 y `npm run build` sin errores.
+
+---
+
+## 99. Recorrido completo, farol de mano y panel que tapaba el tubo
+
+```
+me gustaa ahora quiepr que rvises todo el juego completo o se apasatelo y revisa si hay errores o algun bug si puedes añadior algo para alumbrar siguiendo la esttica serviria y cuando uno esta manipulando el alambique el legtrero no deja ver bien la marca del tuo
+```
+
+- Recorrido completo en el navegador con interacciones reales (apuntar con la cámara y pulsar E, cargar objetos, combinar en el inventario, ensayos con un control tipo jugador), los dos finales, las 6 páginas, el péndulo, guardar/cargar y caminar entre salas. Corregido: volante del taller hundido en su soporte, el final borraba la partida, «signo del Sol» y coma decimal en los resultados.
+- Paneles: el del ensayo va arriba a la izquierda (tapaba el tubo graduado) y el del volante abajo a la derecha (pisaba los mensajes).
+- Farol de mano con F (cruceta arriba / botón táctil): modelo de latón con vela en `mundo/kit.js` (`crearFarolMano`), luz más fuerte y con parpadeo cuando está alzado.
+- `npm test` 77/77 y `npm run build` sin errores.
