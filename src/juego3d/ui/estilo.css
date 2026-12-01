@@ -233,7 +233,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .tactil .palanca-pomo { position: absolute; left: 43px; top: 43px; width: 54px; height: 54px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #f3d08f, #b8852f 70%); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6), inset 0 -2px 4px rgba(0, 0, 0, 0.3); }
 .tactil .palanca-et { position: absolute; left: 50%; top: -22px; transform: translateX(-50%); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ambar); opacity: 0; transition: opacity 140ms ease; text-shadow: 0 1px 3px #000; }
 .tactil .palanca.corre .palanca-et { opacity: 1; }
-.tactil-activo.manipulando .palanca, .tactil-activo.manipulando .botones [data-accion="saltar"], .tactil-activo.manipulando .botones [data-accion="agacharse"] { visibility: hidden; }
+.tactil-activo.manipulando .palanca, .tactil-activo.manipulando .botones [data-accion="saltar"], .tactil-activo.manipulando .botones [data-accion="agacharse"], .tactil-activo.manipulando .botones [data-accion="correr"] { visibility: hidden; }
 
 /* Botones: ícono y etiqueta; al pulsar se hunden y brillan. */
 .tactil button { touch-action: manipulation; display: grid; place-items: center; align-content: center; gap: 2px; border: 1px solid var(--laton-tenue); background: rgba(12, 9, 7, 0.62); color: var(--laton); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: transform 120ms var(--ease-out), background-color 120ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
@@ -249,6 +249,8 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 @keyframes llamada { 0% { box-shadow: 0 0 0 0 rgba(240, 180, 74, 0.5); } 70% { box-shadow: 0 0 0 14px rgba(240, 180, 74, 0); } 100% { box-shadow: 0 0 0 0 rgba(240, 180, 74, 0); } }
 .tactil .botones [data-accion="saltar"] { right: 104px; bottom: 6px; }
 .tactil .botones [data-accion="agacharse"] { right: 22px; bottom: 104px; }
+.tactil .botones [data-accion="correr"] { right: 112px; bottom: 84px; }
+.tactil .botones [data-accion="correr"].activo { background: rgba(240, 180, 74, 0.3); border-color: var(--ambar); color: #ffe1a6; }
 .tactil .botones [data-accion="agacharse"].activo { background: rgba(121, 194, 166, 0.28); border-color: var(--verdin); color: #d8f3e8; }
 .tactil .arriba { position: fixed; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; pointer-events: auto; }
 .tactil .arriba button { width: 58px; height: 50px; border-radius: 12px; }

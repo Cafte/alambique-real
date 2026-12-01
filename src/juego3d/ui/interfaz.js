@@ -27,6 +27,7 @@ const ICONOS_TACTIL = {
   farol: '<path d="M9 6h6l1.5 3v8.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V9z"/><path d="M10 3.5h4M12 11c-1.2 1.4-1.2 3 0 4 1.2-1 1.2-2.6 0-4z"/>',
   pausa: '<path d="M9 6v12M15 6v12"/>',
   saltar: '<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>',
+  correr: '<path d="M6.5 13 12 7.5l5.5 5.5M6.5 18.5 12 13l5.5 5.5"/>',
   agacharse: '<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>',
   interactuar: '<path d="M8.5 12.5V6.8a1.5 1.5 0 0 1 3 0v4.7-6.2a1.5 1.5 0 0 1 3 0v6.2-4a1.5 1.5 0 0 1 3 0v6.5c0 3.3-2.2 6-5.5 6h-.6a5.5 5.5 0 0 1-4.3-2.1L4.8 13.6a1.5 1.5 0 0 1 2.3-1.9z"/>'
 };
@@ -72,7 +73,7 @@ export class Interfaz {
             <button class="paso" data-paso="1" aria-label="Abrir un poco">+</button></div></div>
         <div class="tactil"><div class="palanca"><div class="palanca-pomo"></div><span class="palanca-et">Correr</span></div>
           <div class="arriba">${botonTactil('inventario', 'Alforja')}${botonTactil('diario', 'Diario')}${botonTactil('farol', 'Farol')}${botonTactil('pausa', 'Pausa')}</div>
-          <div class="botones">${botonTactil('agacharse', 'Agachar')}${botonTactil('saltar', 'Saltar')}${botonTactil('interactuar', 'Usar')}</div></div>
+          <div class="botones">${botonTactil('correr', 'Correr')}${botonTactil('agacharse', 'Agachar')}${botonTactil('saltar', 'Saltar')}${botonTactil('interactuar', 'Usar')}</div></div>
       </div>
       <div class="destello"></div>
       <div id="capa-nota" class="capa"><div class="velo"></div><div class="papel"></div></div>

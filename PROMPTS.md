@@ -1982,3 +1982,14 @@ ahora necesito ue hagas algo haz mas interactivos los botones de celualr que sea
 - Controles táctiles (`src/juego3d/motor/entrada.js`, `ui/interfaz.js`, `ui/estilo.css`): botones con ícono y etiqueta, que se hunden y vibran al tocarlos; palanca siempre visible en reposo (se recoloca bajo el pulgar) y, empujada a fondo hacia delante, corre; «Usar» más grande, se ilumina y dice el verbo de lo que hay al alcance («Tomar», «Leer», «Abrir», «Soltar»); «Agachar» queda marcado mientras está activo. Al manejar un volante se ocultan palanca, salto y agachar y aparece un deslizador grande con − y + (mantener repite).
 - Ensayo del alambique (`src/juego3d/logica/pureza.js`, sin tocar `src/modelo/` ni el criterio de superación): puntos de pureza (más cerca del centro = más puntos), racha ×1 a ×5 por cada 4 s en la zona perfecta (se pierde al salir de la banda), imprevistos cada 9 a 16 s con 2,6 s para reaccionar (Espacio, A del mando o tocar el aviso): vapor en la junta (si no se purga, se pierde la racha), el volante cede (si no se sujeta, el mando resbala 0,06) y gota dorada (bono). No salen cerca del sifón ni del cambio de receta. Medidor de banda con zona perfecta y aguja, textos emergentes, sonidos y vibración. Al final, tres estrellas (superado, reflejos, maestría ×5), puntuación y récord por ensayo (se guarda en la partida).
 - Pruebas nuevas en `test/pureza.test.js` (82 en total). Verificado en el navegador en vista de teléfono horizontal con toques reales enviados a los elementos (aviso, deslizador) y en escritorio con Espacio; Ensayo I superado con estrellas y récord. `npm run build` sin errores. Sin probar en un teléfono real.
+
+## 104. La app instalada no abre y falta el botón de correr
+
+```
+al ionstalar la app en el cell no se abre
+tambien en los botones no esta en boton de correr
+```
+
+- Android con Chrome: al tocar el ícono no pasaba nada. Sin poder depurar el teléfono, se quitaron los dos sospechosos: el bloqueo `orientation: landscape` del manifiesto (en algunos Android la app se abre y se cierra al girar; ahora el juego pide el giro a horizontal al primer toque, si el teléfono lo permite) y el service worker en la navegación (ahora va siempre a la red y solo usa la copia guardada sin conexión; nunca guarda respuestas redirigidas; caché `alambique-v2`, que borra la anterior). El manifiesto pasa a `display: standalone` con `display_override` a pantalla completa, `start_url: ./index.html` e `id` nuevo (`alambique-real`), así Chrome la trata como una app nueva al reinstalarla.
+- Botón «Correr» en los controles táctiles: se queda activado hasta volver a tocarlo y se apaga al agacharse (y al revés). Empujar la palanca a fondo sigue corriendo también.
+- Verificado con `npm run preview`: con el service worker ya instalado la página abre por él (200) y llega al menú; la caché vieja se borra. Botón de correr probado con toques en vista móvil. `npm test` 82/82 y `npm run build` sin errores. Sin probar en el teléfono.

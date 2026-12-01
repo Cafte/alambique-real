@@ -31,6 +31,8 @@ export function alCambiar(f) { oyentes.add(f); return () => oyentes.delete(f); }
 export function prepararInstalacion() {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); aviso = e; oyentes.forEach((f) => f()); });
   addEventListener('appinstalled', () => { aviso = null; oyentes.forEach((f) => f()); });
+  // Abierta como app, se intenta girar a horizontal (si el teléfono no lo permite, no pasa nada).
+  if (esApp()) addEventListener('pointerdown', () => { try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sin bloqueo */ } }, { once: true });
   // El service worker solo en producción, para no estorbar la recarga en caliente de Vite.
   if ('serviceWorker' in navigator && import.meta.env?.PROD) {
     addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[PWA] sin service worker:', err)));
