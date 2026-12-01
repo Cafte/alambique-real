@@ -236,7 +236,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .tactil-activo.manipulando .palanca, .tactil-activo.manipulando .botones [data-accion="saltar"], .tactil-activo.manipulando .botones [data-accion="agacharse"], .tactil-activo.manipulando .botones [data-accion="correr"] { visibility: hidden; }
 
 /* Botones: ícono y etiqueta; al pulsar se hunden y brillan. */
-.tactil button { touch-action: manipulation; display: grid; place-items: center; align-content: center; gap: 2px; border: 1px solid var(--laton-tenue); background: rgba(12, 9, 7, 0.62); color: var(--laton); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: transform 120ms var(--ease-out), background-color 120ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
+.tactil button { touch-action: manipulation; display: grid; place-items: center; align-content: center; gap: 2px; border: 1px solid var(--laton-tenue); background: rgba(12, 9, 7, 0.72); color: var(--laton); transition: transform 120ms var(--ease-out), background-color 120ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease; }
 .tactil button svg { width: 24px; height: 24px; }
 .tactil button .et { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1; }
 .tactil button.pulsado { transform: scale(0.9); background: rgba(214, 170, 96, 0.35); border-color: var(--ambar); color: #fff4dc; }

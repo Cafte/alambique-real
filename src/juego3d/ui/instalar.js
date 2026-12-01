@@ -3,6 +3,9 @@
 // iPhone/iPad (Safari no tiene ese evento): se explica «Compartir → Añadir a pantalla de inicio».
 let aviso = null;
 const oyentes = new Set();
+// Se avisa sobre una copia: si un oyente se quita y se vuelve a añadir mientras se recorre el Set,
+// forEach lo visitaría otra vez sin fin (eso congelaba el menú en el PC al llegar beforeinstallprompt).
+const avisar = () => [...oyentes].forEach((f) => { try { f(); } catch (e) { console.warn('[PWA]', e); } });
 
 export const esApp = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
 export const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -21,7 +24,7 @@ export async function instalar() {
   aviso = null;
   a.prompt();
   const { outcome } = await a.userChoice;
-  oyentes.forEach((f) => f());
+  avisar();
   return outcome === 'accepted';
 }
 
@@ -29,8 +32,8 @@ export async function instalar() {
 export function alCambiar(f) { oyentes.add(f); return () => oyentes.delete(f); }
 
 export function prepararInstalacion() {
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); aviso = e; oyentes.forEach((f) => f()); });
-  addEventListener('appinstalled', () => { aviso = null; oyentes.forEach((f) => f()); });
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); aviso = e; avisar(); });
+  addEventListener('appinstalled', () => { aviso = null; avisar(); });
   // Abierta como app: al primer toque pasa a pantalla completa y gira a horizontal. Se hace desde
   // el juego y no con «display: fullscreen» en el manifiesto porque en algunos Android (HyperOS
   // en un POCO X8 Pro) la app instalada a pantalla completa se quedaba en negro y no abría.

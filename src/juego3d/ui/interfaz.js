@@ -8,6 +8,11 @@ import { modoInstalar, instalar, alCambiar } from './instalar.js';
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = (v, d = 2) => v.toFixed(d).replace('.', ',');
+// Escrituras en el DOM solo si el valor cambió: el HUD del ensayo se actualiza en cada cuadro y
+// reescribir texto o estilos iguales fuerza trabajo de maquetación innecesario.
+const txt = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+const html = (el, v) => { if (el._html !== v) { el._html = v; el.innerHTML = v; } };
+const estilo = (el, prop, v) => { const k = `_${prop}`; if (el[k] !== v) { el[k] = v; el.style[prop] = v; } };
 // «Tomar la llave de hierro» → «Tomar»; si el texto no empieza por un verbo («Cofre del gremio»), «Ver».
 const verboCorto = (t) => { const w = (t || '').split(/[\s—]+/)[0]; return !w ? 'Usar' : /(ar|er|ir)$/i.test(w) ? w : 'Ver'; };
 
@@ -185,20 +190,20 @@ export class Interfaz {
     if (!d) { this.ensayoEl.classList.remove('visible'); return; }
     const el = this.ensayoEl;
     el.classList.add('visible');
-    $('h3', el).textContent = d.titulo;
-    $('.reloj', el).textContent = `${Math.max(0, Math.ceil(d.restante))} s`;
-    const lectura = $('.lectura', el);
-    lectura.innerHTML = `${d.etiqueta} ${num(d.y)} m<em>objetivo ${num(d.ref)} ± ${num(d.tol)} m${d.extra ? ` · ${esc(d.extra)}` : ''}</em>`;
-    lectura.classList.toggle('dentro', d.dentro);
-    $('.barra i', el).style.width = `${Math.min(100, d.progreso * 100)}%`;
-    $('.umbral', el).style.left = `${d.umbral * 100}%`;
-    $('.umbral', el).style.display = d.umbral < 1 ? 'block' : 'none';
-    $('.criterio', el).textContent = d.criterio;
-    const estado = $('.estado', el);
-    estado.textContent = d.estado || '';
-    estado.className = `estado ${d.claseEstado || ''}`;
+    const q = this.refsEnsayo ||= { h3: $('h3', el), reloj: $('.reloj', el), lectura: $('.lectura', el), barra: $('.barra i', el), umbral: $('.umbral', el), criterio: $('.criterio', el), estado: $('.estado', el), puntos: $('.puntos', el) };
+    txt(q.h3, d.titulo);
+    txt(q.reloj, `${Math.max(0, Math.ceil(d.restante))} s`);
+    html(q.lectura, `${d.etiqueta} ${num(d.y)} m<em>objetivo ${num(d.ref)} ± ${num(d.tol)} m${d.extra ? ` · ${esc(d.extra)}` : ''}</em>`);
+    q.lectura.classList.toggle('dentro', d.dentro);
+    estilo(q.barra, 'width', `${Math.min(100, d.progreso * 100).toFixed(1)}%`);
+    estilo(q.umbral, 'left', `${d.umbral * 100}%`);
+    estilo(q.umbral, 'display', d.umbral < 1 ? 'block' : 'none');
+    txt(q.criterio, d.criterio);
+    txt(q.estado, d.estado || '');
+    const claseEstado = `estado ${d.claseEstado || ''}`;
+    if (q.estado.className !== claseEstado) q.estado.className = claseEstado;
     if (d.pureza) {
-      $('.puntos', el).textContent = Math.round(d.pureza.puntos).toLocaleString('es-CO');
+      txt(q.puntos, Math.round(d.pureza.puntos).toLocaleString('es-CO'));
       const mult = $('.mult', el);
       if (mult.textContent !== `×${d.pureza.mult}`) { mult.textContent = `×${d.pureza.mult}`; mult.dataset.n = d.pureza.mult; mult.classList.remove('sube'); void mult.offsetWidth; mult.classList.add('sube'); }
       $('.record', el).textContent = d.pureza.record ? `récord ${d.pureza.record.toLocaleString('es-CO')}` : '';
@@ -207,10 +212,11 @@ export class Interfaz {
       // Escala de ref ± 4·tol: la zona dorada es la banda; la clara del centro, la zona «perfecta» (racha).
       const m = d.medidor, rango = 4 * m.tol, pos = (v) => Math.max(0, Math.min(100, 50 + (v - m.ref) / rango * 50));
       const banda = $('.banda', el);
-      $('.zona', banda).style.cssText = `left:${pos(m.ref - m.tol)}%;right:${100 - pos(m.ref + m.tol)}%`;
-      $('.centro', banda).style.cssText = `left:${pos(m.ref - m.tol * 0.4)}%;right:${100 - pos(m.ref + m.tol * 0.4)}%`;
-      $('.aguja', banda).style.left = `${pos(m.y)}%`;
-      const eq = $('.eq', banda); eq.style.display = m.eq == null ? 'none' : 'block'; if (m.eq != null) eq.style.left = `${pos(m.eq)}%`;
+      const b = this.refsBanda ||= { zona: $('.zona', banda), centro: $('.centro', banda), aguja: $('.aguja', banda), eq: $('.eq', banda) };
+      estilo(b.zona, 'left', `${pos(m.ref - m.tol).toFixed(1)}%`); estilo(b.zona, 'right', `${(100 - pos(m.ref + m.tol)).toFixed(1)}%`);
+      estilo(b.centro, 'left', `${pos(m.ref - m.tol * 0.4).toFixed(1)}%`); estilo(b.centro, 'right', `${(100 - pos(m.ref + m.tol * 0.4)).toFixed(1)}%`);
+      estilo(b.aguja, 'left', `${pos(m.y).toFixed(1)}%`);
+      estilo(b.eq, 'display', m.eq == null ? 'none' : 'block'); if (m.eq != null) estilo(b.eq, 'left', `${pos(m.eq).toFixed(1)}%`);
       banda.classList.toggle('fuera-abajo', m.y < m.ref - rango); banda.classList.toggle('fuera-arriba', m.y > m.ref + rango);
       banda.classList.toggle('perfecto', Math.abs(m.y - m.ref) <= m.tol * 0.4);
     }
@@ -247,14 +253,14 @@ export class Interfaz {
     this.hud.classList.toggle('manipulando', Boolean(d));
     if (!d) { this.manipEl.classList.remove('visible'); return; }
     this.manipEl.classList.add('visible');
-    $('.deslizador .mando', this.manipEl).style.width = `${d.mando * 100}%`;
-    $('.deslizador .real', this.manipEl).style.width = `${d.real * 100}%`;
-    $('.deslizador .pomo', this.manipEl).style.left = `${d.mando * 100}%`;
-    $('.mando', this.manipEl).style.width = `${d.mando * 100}%`;
-    $('.real', this.manipEl).style.width = `${d.real * 100}%`;
-    $('.tmando', this.manipEl).textContent = num(d.mando);
-    $('.treal', this.manipEl).textContent = num(d.real);
-    $('.medidor span', this.manipEl).textContent = d.nombre;
+    const z = this.refsDesl ||= { mando: $('.deslizador .mando', this.manipEl), real: $('.deslizador .real', this.manipEl), pomo: $('.deslizador .pomo', this.manipEl) };
+    estilo(z.mando, 'width', `${(d.mando * 100).toFixed(1)}%`);
+    estilo(z.real, 'width', `${(d.real * 100).toFixed(1)}%`);
+    estilo(z.pomo, 'left', `${(d.mando * 100).toFixed(1)}%`);
+    const m = this.refsManip ||= { mando: $('.mando', this.manipEl), real: $('.real', this.manipEl), tmando: $('.tmando', this.manipEl), treal: $('.treal', this.manipEl), nombre: $('.medidor span', this.manipEl) };
+    estilo(m.mando, 'width', `${(d.mando * 100).toFixed(1)}%`);
+    estilo(m.real, 'width', `${(d.real * 100).toFixed(1)}%`);
+    txt(m.tmando, num(d.mando)); txt(m.treal, num(d.real)); txt(m.nombre, d.nombre);
   }
 
   // ---------- Capas ----------
@@ -355,9 +361,10 @@ export class Interfaz {
       if (modoInstalar() === 'ios') bInst.querySelector('small').textContent = 'En Safari: botón Compartir (□↑) → «Añadir a pantalla de inicio»';
       else await instalar();
     };
-    // Si el navegador ofrece instalar después de dibujar el menú, se vuelve a dibujar.
-    this._quitarInstalar?.();
-    this._quitarInstalar = alCambiar(() => { if (this.J.estado === 'titulo') this.titulo({ hayPartida, fecha }, acciones); });
+    // Si el navegador ofrece instalar después de dibujar el menú, se vuelve a dibujar una vez
+    // (un solo oyente para toda la vida de la interfaz; antes se añadía uno por cada dibujo).
+    this.ultimoTitulo = [{ hayPartida, fecha }, acciones];
+    this._oyenteInstalar ||= alCambiar(() => { if (this.J.estado === 'titulo' && this.ultimoTitulo && document.querySelector('#capa-titulo.visible')) this.titulo(...this.ultimoTitulo); });
     this.abrir('capa-titulo');
     t.querySelector('button').focus({ preventScroll: true });
   }

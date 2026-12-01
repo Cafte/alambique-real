@@ -2006,3 +2006,16 @@ ya esta pero no abre
 - `public/manifest.webmanifest`: `display: standalone` sin `display_override` a pantalla completa e `id` nuevo (`alambique-real-app`) para que se reinstale limpia. La pantalla completa y el giro a horizontal los pide el juego al primer toque (`src/juego3d/ui/instalar.js`).
 - `public/sw.js`: el manifiesto ya no pasa por la caché (se servía una copia vieja y Chrome instalaba con datos antiguos); caché `alambique-v3`.
 - Verificado con `npm run preview`: llega el manifiesto nuevo y el juego carga hasta el menú. `npm test` 82/82 y `npm run build` sin errores. Falta confirmarlo en el teléfono.
+
+## 106. En el PC el menú se congela y «Continuar» no responde
+
+```
+caundo entro ahora en el pc queda quieto y no puedo hacer nada corrige eso y optimiza loque puedas ysube los cambios
+es caundo entro al link nbo me deja dar continuar se queda quieto
+```
+
+- Causa (introducida en la entrada 102): en Chrome de escritorio llega `beforeinstallprompt`; el menú se redibujaba y, al redibujarse, quitaba su oyente y añadía otro dentro del `Set.forEach` que estaba avisando. `forEach` visita lo que se añade durante el recorrido, así que el menú se redibujaba sin fin y la página quedaba congelada. En el navegador de pruebas ese evento no llega y por eso no se vio antes.
+- Corregido en `src/juego3d/ui/instalar.js` (se avisa sobre una copia de los oyentes y un error en uno no corta a los demás) y `src/juego3d/ui/interfaz.js` (un solo oyente para toda la vida de la interfaz). Prueba nueva `test/instalar.test.js`, que falla con el código anterior (83 pruebas).
+- Optimización: sombras en el título cada 6 cuadros en vez de en cada uno (solo se mueve la cámara); el HUD del ensayo y del volante solo escribe en el DOM lo que cambia (de unas 15 escrituras por cuadro a 1 o 2); sin `backdrop-filter` en los botones táctiles (en el móvil obligaba a recomponer el desenfoque sobre el 3D en cada cuadro).
+- Incluye también el arreglo de la entrada 105 (app en ventana normal), que no se había subido.
+- Verificado con `npm run preview`: con el aviso de instalación simulado el menú se dibuja una vez, aparece «Instalar en el dispositivo» y «Continuar» entra en la partida; las etapas de la historia, la historia terminada y guardados con objetos raros cargan sin errores; ensayo con HUD correcto. `npm run build` sin errores.

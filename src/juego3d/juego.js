@@ -737,8 +737,9 @@ export class Juego {
     });
     this.luces.actualizar(this.camara.getWorldPosition(this.posCamara ||= new THREE.Vector3()));
     // Sombras: cada cuadro mientras haya animaciones (puertas, cajones) u objetos en la mano; si no, cada 30.
-    const moviendo = this.animaciones.length > 0 || this.inter.llevando || this.estado === 'titulo';
-    if (moviendo || ++this.cuadrosSombra >= 30) { this.renderer.shadowMap.needsUpdate = true; this.cuadrosSombra = 0; }
+    // En el título solo se mueve la cámara (la escena está quieta): basta con renovarlas cada 6 cuadros.
+    const moviendo = this.animaciones.length > 0 || this.inter.llevando;
+    if (moviendo || ++this.cuadrosSombra >= (this.estado === 'titulo' ? 6 : 30)) { this.renderer.shadowMap.needsUpdate = true; this.cuadrosSombra = 0; }
     this.renderer.render(this.escena, this.camara);
     this.entrada.finCuadro();
   }
