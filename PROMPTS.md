@@ -1993,3 +1993,16 @@ tambien en los botones no esta en boton de correr
 - Android con Chrome: al tocar el ícono no pasaba nada. Sin poder depurar el teléfono, se quitaron los dos sospechosos: el bloqueo `orientation: landscape` del manifiesto (en algunos Android la app se abre y se cierra al girar; ahora el juego pide el giro a horizontal al primer toque, si el teléfono lo permite) y el service worker en la navegación (ahora va siempre a la red y solo usa la copia guardada sin conexión; nunca guarda respuestas redirigidas; caché `alambique-v2`, que borra la anterior). El manifiesto pasa a `display: standalone` con `display_override` a pantalla completa, `start_url: ./index.html` e `id` nuevo (`alambique-real`), así Chrome la trata como una app nueva al reinstalarla.
 - Botón «Correr» en los controles táctiles: se queda activado hasta volver a tocarlo y se apaga al agacharse (y al revés). Empujar la palanca a fondo sigue corriendo también.
 - Verificado con `npm run preview`: con el service worker ya instalado la página abre por él (200) y llega al menú; la caché vieja se borra. Botón de correr probado con toques en vista móvil. `npm test` 82/82 y `npm run build` sin errores. Sin probar en el teléfono.
+
+## 105. En el POCO X8 Pro la app instalada se queda en negro
+
+```
+sigue in abrir sale aplicaicon web pero n se abre ni nada
+estoy en un pco x8 pro
+ya esta pero no abre
+```
+
+- Con los permisos de Chrome en HyperOS activados seguía igual: al tocar el ícono no se veía nada y en las recientes aparecía «Aplicación web» en negro, mientras que el acceso directo («Crear acceso directo», que abre en Chrome) sí funcionaba. Conclusión: falla la ventana a pantalla completa de la app instalada, no la página.
+- `public/manifest.webmanifest`: `display: standalone` sin `display_override` a pantalla completa e `id` nuevo (`alambique-real-app`) para que se reinstale limpia. La pantalla completa y el giro a horizontal los pide el juego al primer toque (`src/juego3d/ui/instalar.js`).
+- `public/sw.js`: el manifiesto ya no pasa por la caché (se servía una copia vieja y Chrome instalaba con datos antiguos); caché `alambique-v3`.
+- Verificado con `npm run preview`: llega el manifiesto nuevo y el juego carga hasta el menú. `npm test` 82/82 y `npm run build` sin errores. Falta confirmarlo en el teléfono.

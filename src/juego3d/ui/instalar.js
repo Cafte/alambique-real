@@ -31,8 +31,16 @@ export function alCambiar(f) { oyentes.add(f); return () => oyentes.delete(f); }
 export function prepararInstalacion() {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); aviso = e; oyentes.forEach((f) => f()); });
   addEventListener('appinstalled', () => { aviso = null; oyentes.forEach((f) => f()); });
-  // Abierta como app, se intenta girar a horizontal (si el teléfono no lo permite, no pasa nada).
-  if (esApp()) addEventListener('pointerdown', () => { try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sin bloqueo */ } }, { once: true });
+  // Abierta como app: al primer toque pasa a pantalla completa y gira a horizontal. Se hace desde
+  // el juego y no con «display: fullscreen» en el manifiesto porque en algunos Android (HyperOS
+  // en un POCO X8 Pro) la app instalada a pantalla completa se quedaba en negro y no abría.
+  if (esApp()) addEventListener('pointerdown', () => {
+    const girar = () => { try { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); } catch { /* sin bloqueo */ } };
+    try {
+      const p = document.fullscreenElement ? null : document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+      if (p?.then) p.then(girar, girar); else girar();
+    } catch { girar(); }
+  }, { once: true });
   // El service worker solo en producción, para no estorbar la recarga en caliente de Vite.
   if ('serviceWorker' in navigator && import.meta.env?.PROD) {
     addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('[PWA] sin service worker:', err)));
