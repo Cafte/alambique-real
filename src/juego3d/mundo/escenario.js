@@ -23,6 +23,7 @@ export function salaEn(x, z) {
 export function construirEscenario(escena, C, calidad) {
   const M = materiales();
   const luces = { velas: [], destellos: [] };
+  C.empezarRegistro();
 
   // ---------- Suelos y techos ----------
   for (const s of Object.values(SALAS)) {
@@ -112,12 +113,14 @@ export function construirEscenario(escena, C, calidad) {
   // ---------- Salón ----------
   C.caja(0, 0.01, 5.5, 5, 0.02, 4, M.alfombra, { colision: false, sombra: false });
   // Estanterías con frascos en la pared oeste y este.
+  const matsFrasco = new Map();
+  const matFrasco = (c) => { if (!matsFrasco.has(c)) matsFrasco.set(c, new THREE.MeshStandardMaterial({ color: c, transparent: true, opacity: 0.8, roughness: 0.15 })); return matsFrasco.get(c); };
   const estante = (x, z, rot) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; escena.add(g);
     C.caja(0, 0, 0, 2.4, 2.6, 0.5, M.madera, { colision: false, padre: g });
     const coloresFrasco = [0x3a7a5a, 0x7a2a2a, 0x2a4a7a, 0xb08a3a, 0x5a3a7a];
     for (let f = 0; f < 3; f++) for (let i = 0; i < 6; i++) {
-      const fr = C.malla(new THREE.CylinderGeometry(0.06, 0.08, 0.22 + Math.random() * 0.12, 10), new THREE.MeshStandardMaterial({ color: coloresFrasco[(i + f) % 5], transparent: true, opacity: 0.8, roughness: 0.15 }), [-1 + i * 0.4, 0.75 + f * 0.8, 0.3], { padre: g, ocluye: false });
+      const fr = C.malla(new THREE.CylinderGeometry(0.06, 0.08, 0.22 + Math.random() * 0.12, 10), matFrasco(coloresFrasco[(i + f) % 5]), [-1 + i * 0.4, 0.75 + f * 0.8, 0.3], { padre: g, ocluye: false });
       fr.position.y += 0.12;
     }
     for (let f = 0; f < 3; f++) C.caja(0, 0.7 + f * 0.8, 0.28, 2.3, 0.05, 0.2, M.madera, { colision: false, padre: g, ocluye: false });
@@ -146,7 +149,8 @@ export function construirEscenario(escena, C, calidad) {
   }
   for (const [x, z] of [[-3, -3], [3, 4], [-6, 1], [5, -2]]) C.cilindro(x, 5.2, z, 0.025, 2.8, M.hierro, { colision: false, ocluye: false, segmentos: 6 });
   // Estandartes.
-  for (const x of [-7, 7]) C.caja(x, 4, 9.75, 1.4, 3, 0.04, new THREE.MeshStandardMaterial({ color: 0x5a1e1a, roughness: 1 }), { colision: false });
+  const matEstandarte = new THREE.MeshStandardMaterial({ color: 0x5a1e1a, roughness: 1 });
+  for (const x of [-7, 7]) C.caja(x, 4, 9.75, 1.4, 3, 0.04, matEstandarte, { colision: false });
   // Reloj de pie (sin péndulo hasta la misión secundaria).
   C.caja(-8.5, 0, 7.6, 0.6, 2.3, 0.5, M.madera, { etiqueta: 'reloj' });
   C.malla(new THREE.CircleGeometry(0.22, 24), new THREE.MeshStandardMaterial({ map: texturaRotulo('XII', 128, 128, '#e8d8b0', '#2a1a10') }), [-8.19, 1.95, 7.6], { rot: [0, Math.PI / 2, 0], ocluye: false });
@@ -205,6 +209,13 @@ export function construirEscenario(escena, C, calidad) {
   C.caja(20.5, 0, 5.4, 0.8, 0.4, 1.0, M.tela, { etiqueta: 'catre' });
   velaLuz(19.1, 0.85, 3.8, 6, 7);
   C.malla(new THREE.PlaneGeometry(1.6, 1.0), M.pergamino, [20.78, 2.0, 4], { rot: [0, -Math.PI / 2, 0], ocluye: false });
+
+  // Fusiona la arquitectura y la decoración fija por sala y material (las llamas se animan: fuera).
+  const p = new THREE.Vector3();
+  C.fusionarRegistro({
+    excluir: (m) => m.material === M.llama,
+    clave: (m) => { m.getWorldPosition(p); return salaEn(p.x, p.z); }
+  });
 
   return { luces, emisores: [polvo, polvoSalon], farol };
 }

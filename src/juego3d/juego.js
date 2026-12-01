@@ -16,13 +16,14 @@ import { crearHistoria } from './mundo/historia.js';
 import { Jugador } from './jugador/jugador.js';
 import { Interaccion } from './sistemas/interaccion.js';
 import { Entrada, nombreTecla } from './motor/entrada.js';
+import { PoolLuces } from './motor/luces.js';
 import { Audio } from './motor/audio.js';
 import { Interfaz } from './ui/interfaz.js';
 
 const CALIDADES = {
-  baja: { pixeles: 0.7, sombraMapa: 1024, antialias: false },
-  media: { pixeles: 1, sombraMapa: 2048, antialias: true },
-  alta: { pixeles: 1.75, sombraMapa: 4096, antialias: true }
+  baja: { pixeles: 0.7, sombraMapa: 1024, antialias: false, luces: 4 },
+  media: { pixeles: 1, sombraMapa: 2048, antialias: true, luces: 6 },
+  alta: { pixeles: 1.5, sombraMapa: 2048, antialias: true, luces: 9 }
 };
 const ETIQUETA_ENSAYO = { 1: 'Ensayo I · El Primer Destilado', 2: 'Ensayo II · La Demanda del Caldero Real', 3: 'Ensayo III · El Elixir Doble' };
 
@@ -62,7 +63,7 @@ export class Juego {
     const r = this.renderer;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35;
-    r.shadowMap.enabled = calidad.sombras; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = calidad.sombras; r.shadowMap.type = THREE.PCFShadowMap;
     this.aplicarResolucion();
 
     this.escena = new THREE.Scene();
@@ -96,11 +97,18 @@ export class Juego {
     this.jugador.alAterrizar = (f) => this.audio.paso('piedra', 0.6 + f);
     this.audio.alTrueno = () => this.relampago();
 
+    // Solo las luces más cercanas se calculan (ver motor/luces.js); el farol va siempre aparte.
+    this.luces = new PoolLuces(this.escena, calidad.luces);
+    this.luces.registrar(this.escena, [this.farol]);
+    // La torre es casi estática: el mapa de sombras se recalcula solo cuando algo se mueve.
+    r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true;
+    this.cuadrosSombra = 0;
+
     this.instalarEventos();
     this.historia.sincronizar();
     addEventListener('resize', () => this.redimensionar());
     this.redimensionar();
-    this.reloj = new THREE.Clock();
+    this.reloj = new THREE.Timer(); this.reloj.connect?.(document);
     this.renderer.setAnimationLoop(() => this.cuadro());
     // Compila sombreadores antes de mostrar el título para evitar tirones.
     this.renderer.compile(this.escena, this.camara);
@@ -109,7 +117,22 @@ export class Juego {
 
   aplicarResolucion() {
     const c = CALIDADES[this.ajustes.calidad] || CALIDADES.media;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, c.pixeles));
+    this.escalaRes ??= 1;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, c.pixeles) * this.escalaRes);
+  }
+
+  // Resolución dinámica: si el cuadro tarda más de lo debido (GPU integrada, pantalla grande), se baja
+  // la resolución interna poco a poco hasta un 60 %; cuando sobra margen, se recupera.
+  ajustarResolucion(dt) {
+    if (this.estado !== 'jugando' || document.hidden) { this.tiempoRes = 0; this.cuadrosRes = 0; return; }
+    this.tiempoRes = (this.tiempoRes || 0) + dt; this.cuadrosRes = (this.cuadrosRes || 0) + 1;
+    if (this.tiempoRes < 1.5) return;
+    const fps = this.cuadrosRes / this.tiempoRes;
+    this.tiempoRes = 0; this.cuadrosRes = 0;
+    const antes = this.escalaRes;
+    if (fps < 45 && this.escalaRes > 0.6) this.escalaRes = Math.max(0.6, this.escalaRes - 0.1);
+    else if (fps > 57 && this.escalaRes < 1) this.escalaRes = Math.min(1, this.escalaRes + 0.05);
+    if (this.escalaRes !== antes) { this.aplicarResolucion(); this.redimensionar(); }
   }
 
   redimensionar() {
@@ -518,8 +541,10 @@ export class Juego {
 
   // ---------- Bucle ----------
   cuadro() {
-    const dt = Math.min(0.05, this.reloj.getDelta());
-    const t = this.reloj.elapsedTime;
+    this.reloj.update(); const dtReal = this.reloj.getDelta();
+    const dt = Math.min(0.05, dtReal);
+    this.ajustarResolucion(Math.min(dtReal, 0.5));
+    const t = this.reloj.getElapsed();
     this.entrada.sondearGamepad(dt);
     if (this.entrada.pulsada('pausa') || this.entrada.pulsadas.has('virtual:pausa')) {
       if (this.estado === 'jugando') this.pausar(); else if (this.estado === 'pausa') this.reanudar();
@@ -565,6 +590,10 @@ export class Juego {
       vapor: this.banderas.tiene('ensayo2') && !this.banderas.tiene('fugaReparada') ? Math.max(0, 1 - Math.hypot(p.x + 8.5, p.z + 4.5) / 9) : 0,
       sifon: this.ensayoActivo && this.ensayo.perturbacionActiva ? 1 : 0
     });
+    this.luces.actualizar(this.camara.getWorldPosition(this.posCamara ||= new THREE.Vector3()));
+    // Sombras: cada cuadro mientras haya animaciones (puertas, cajones) u objetos en la mano; si no, cada 30.
+    const moviendo = this.animaciones.length > 0 || this.inter.llevando || this.estado === 'titulo';
+    if (moviendo || ++this.cuadrosSombra >= 30) { this.renderer.shadowMap.needsUpdate = true; this.cuadrosSombra = 0; }
     this.renderer.render(this.escena, this.camara);
     this.entrada.finCuadro();
   }

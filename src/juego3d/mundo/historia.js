@@ -305,22 +305,33 @@ export function crearHistoria(J) {
   const cajonI = cajon(J.escena, { x: -14.6, y: 0.78, z: 0.85, ancho: 0.6, alto: 0.16, fondo: 0.8, sale: 0.45 });
   const cajonD = cajon(J.escena, { x: -13.6, y: 0.78, z: 0.85, ancho: 0.6, alto: 0.16, fondo: 0.8, sale: 0.45 });
   const pasador = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.12, 8), M.laton); pasador.rotation.z = Math.PI / 2; pasador.position.set(0, -0.04, 0.1);
-  reg(cajonI.frente, { texto: () => (cajonI.abierto ? null : 'Abrir el cajón izquierdo'), usar: () => cajonI.abrir() });
-  reg(cajonD.frente, { texto: () => (cajonD.abierto ? null : 'Abrir el cajón derecho'), usar: () => { cajonD.abrir(); setTimeout(() => msg('Solo serrín y un clavo torcido.'), 400); } });
-  recogible(pasador, { id: 'pasador', bandera: 'tienePasador', texto: 'Tomar el pasador de latón' });
+  reg(cajonD.g, { texto: () => (cajonD.abierto ? null : 'Abrir el cajón derecho'), usar: () => { cajonD.abrir(); setTimeout(() => msg('Solo serrín y un clavo torcido.'), 400); } });
+  const defPasador = recogible(pasador, { id: 'pasador', bandera: 'tienePasador', texto: 'Tomar el pasador de latón' });
   cajonI.g.add(pasador);
+  // Todo el cajón (frente, pomo, interior) abre y, ya abierto, toma el pasador.
+  reg(cajonI.g, {
+    texto: () => (!cajonI.abierto ? 'Abrir el cajón izquierdo' : pasador.visible ? 'Tomar el pasador de latón' : null),
+    usar: () => { if (!cajonI.abierto) cajonI.abrir(); else if (pasador.visible) defPasador.usar(); }
+  });
   sinc(() => { if (tiene('tienePasador')) cajonI.abrir(true); });
   // Caja de herramientas con el pedernal.
-  C.caja(-15.1, 0.95, 0.8, 0.6, 0.25, 0.35, M.hierro, { colision: false });
+  const cuerpoHerr = C.caja(-15.1, 0.95, 0.8, 0.6, 0.25, 0.35, M.hierro, { colision: false });
   const tapa = new THREE.Group(); tapa.position.set(-15.1, 1.2, 0.625); J.escena.add(tapa);
   const tapaM = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.37), M.madera); tapaM.position.z = 0.185; tapa.add(tapaM);
   let tapaAbierta = false;
-  reg(tapaM, { texto: () => (tapaAbierta ? null : 'Abrir la caja de herramientas'), usar: () => { tapaAbierta = true; J.audio.chasquidoGrave(0.3); tween(tapa.rotation, 'x', -1.9, 0.5); } });
+  const abrirHerr = () => { tapaAbierta = true; J.audio.chasquidoGrave(0.3); tween(tapa.rotation, 'x', -1.9, 0.5); };
   const pedernal = new THREE.Group();
   { const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.04), new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.4 })); pedernal.add(p); const e = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.01, 6, 12, Math.PI), M.hierro); e.position.x = 0.08; pedernal.add(e); }
   pedernal.position.set(-15.1, 1.12, 0.8);
   recogible(pedernal, { id: 'pedernal', bandera: 'tienePedernal', texto: 'Tomar el pedernal y el eslabón', visibleSi: () => true });
   const defPed = J.inter.lista.at(-1); const textoPed = defPed.texto; defPed.texto = () => (tapaAbierta ? textoPed() : null);
+  // El cuerpo de la caja es macizo y tapaba el pedernal aunque la tapa estuviera abierta: toda la
+  // caja (cuerpo y tapa) abre la tapa y, ya abierta, toma el pedernal.
+  const cajaHerr = {
+    texto: () => (!tapaAbierta ? 'Abrir la caja de herramientas' : pedernal.visible ? 'Tomar el pedernal y el eslabón' : null),
+    usar: () => { if (!tapaAbierta) abrirHerr(); else if (pedernal.visible) defPed.usar(); }
+  };
+  reg(cuerpoHerr, { ...cajaHerr }); reg(tapaM, { ...cajaHerr });
   sinc(() => { if (tiene('tienePedernal')) { tapaAbierta = true; tapa.rotation.x = -1.9; } });
 
   // ===================== BIBLIOTECA =====================
@@ -413,14 +424,20 @@ export function crearHistoria(J) {
     texto: () => 'Embudo del Caldero Real', usar: () => msg('El tubo de latón sube hasta el palacio. Todo lo que entra aquí pertenece a la Corona.')
   });
   // Caja con los radios.
-  C.caja(-3.6, 0, -9.0, 0.9, 0.6, 0.7, M.maderaClara, { etiqueta: 'caja' });
+  const cuerpoRadios = C.caja(-3.6, 0, -9.0, 0.9, 0.6, 0.7, M.maderaClara, { etiqueta: 'caja' });
   const tapaCaja = new THREE.Group(); tapaCaja.position.set(-3.6, 0.6, -9.35); J.escena.add(tapaCaja);
   const tapaCajaM = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 0.72), M.madera); tapaCajaM.position.z = 0.35; tapaCaja.add(tapaCajaM);
   let cajaAbierta = false;
-  reg(tapaCajaM, { texto: () => (cajaAbierta ? null : 'Levantar la tapa de la caja'), usar: () => { cajaAbierta = true; J.audio.chasquidoGrave(0.3); tween(tapaCaja.rotation, 'x', -1.8, 0.5); } });
+  const abrirCajaRadios = () => { cajaAbierta = true; J.audio.chasquidoGrave(0.3); tween(tapaCaja.rotation, 'x', -1.8, 0.5); };
   const radios = crearVolante(0.12, M.bronce, 5); radios.children[0].visible = false; radios.rotation.x = -Math.PI / 2; radios.position.set(-3.6, 0.5, -9.0);
   recogible(radios, { id: 'radios', bandera: 'tieneRadios', texto: 'Tomar los radios de bronce' });
   const defRad = J.inter.lista.at(-1); const textoRad = defRad.texto; defRad.texto = () => (cajaAbierta ? textoRad() : null);
+  // Igual que la caja de herramientas: el cuerpo macizo tapaba los radios.
+  const cajaRadios = {
+    texto: () => (!cajaAbierta ? 'Levantar la tapa de la caja' : radios.visible ? 'Tomar los radios de bronce' : null),
+    usar: () => { if (!cajaAbierta) abrirCajaRadios(); else if (radios.visible) defRad.usar(); }
+  };
+  reg(cuerpoRadios, { ...cajaRadios }); reg(tapaCajaM, { ...cajaRadios });
   sinc(() => { if (tiene('tieneRadios')) { cajaAbierta = true; tapaCaja.rotation.x = -1.8; } });
   // Péndulo colgado de un gancho.
   const penduloSuelto = pendulo.clone(); penduloSuelto.position.set(4.75, 2.0, -10.6); penduloSuelto.rotation.z = 0.1;
@@ -450,7 +467,10 @@ export function crearHistoria(J) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.28), new THREE.MeshStandardMaterial({ map: M.pergamino.map, emissive: 0xf0c060, emissiveIntensity: 0.25, roughness: 0.9 }));
     m.rotation.set(-Math.PI / 2, 0, r); m.position.set(x, y, z); J.escena.add(m);
     const destello = new THREE.PointLight(0xffc860, 0.5, 1.2, 2); destello.position.set(x, y + 0.2, z); J.escena.add(destello);
+    // Algunas páginas están en alto (armario, galería): un poco más de alcance para no exigir
+    // la posición exacta sobre las cajas.
     reg(m, {
+      distancia: 3.2,
       texto: () => (m.visible ? 'Recoger la página del Códice' : null),
       usar: () => { m.visible = false; destello.visible = false; poner(`pagina_${pg.id}`); J.audio.recoger(); J.leer(null, null, pg); J.revisarMejoras(); }
     });

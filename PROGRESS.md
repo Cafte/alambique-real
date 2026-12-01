@@ -59,6 +59,10 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
 - Panel del ensayo tapado por el objetivo y los avisos en pantallas estrechas → se ocultan/desplazan durante el ensayo; en táctil el HUD baja bajo los botones.
 - El Ensayo III es exigente (igual que el nivel 3 original): con control PI razonable se logra 74–80 % (mínimo 70 %). Se añadió la pista «deja v₂ cerca de 0,7» en la página VI y en el mensaje de inicio.
 
+- (01-12-2026) Interactivos que no se podían apuntar: el cajón del atril (llave), la caja de herramientas (pedernal) y la caja de la bodega (radios) quedaban tapados por cuerpos macizos; ahora todo el mueble abre y toma el objeto. El rayo de interacción chocaba con objetos ocultos (el elixir invisible en el caño tapaba la segunda esencia); ahora los ignora. Auditoría automática: para cada interactivo y cada etapa de la historia se comprueba que se pueda apuntar desde algún sitio libre.
+- (01-12-2026) Notas abiertas sin estado de capa (puerta principal, placa del péndulo, páginas del Códice): E volvía a interactuar y Esc abría la pausa. Todas pasan por `J.leer()`, que suelta el ratón. Ctrl ya no agacha (Ctrl+W cerraba la pestaña).
+- (01-12-2026) Rendimiento (Intel HD 620): grupo fijo de luces puntuales (`motor/luces.js`, 4/6/9 según calidad, antes ~24 por píxel), sombras recalculadas solo cuando algo se mueve, arquitectura y decoración fusionadas por sala y material (llamadas de dibujo ~730 → ~355 en el vestíbulo y ~655 → ~265 en el salón), materiales de muros compartidos y resolución dinámica (baja hasta 60 % si el juego cae de 45 FPS). PCFSoftShadowMap (retirado en Three) → PCFShadowMap; THREE.Clock → THREE.Timer.
+
 ## Verificación realizada
 
 - `npm test`: **77/77** (65 originales + 12 nuevas en `test/juego3d.test.js`: colisiones, escalones, viga, inventario, acertijos, misiones, historia completa por banderas, ensayos I y II con el modelo, desborde, guardado).

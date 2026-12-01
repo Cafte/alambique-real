@@ -4,6 +4,11 @@ import * as THREE from 'three';
 
 const ALCANCE = 2.6;
 
+function visibleEnEscena(o) {
+  for (let p = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
 export class Interaccion {
   constructor(camara, mundo, ocluyen) {
     this.camara = camara;
@@ -11,7 +16,7 @@ export class Interaccion {
     this.ocluyen = ocluyen;
     this.lista = [];
     this.rayo = new THREE.Raycaster();
-    this.rayo.far = ALCANCE + 0.5;
+    this.rayo.far = 3.5; // el mayor alcance de un interactivo (páginas en alto: 3,2 m) más margen
     this.foco = null;
     this.llevando = null;
     this.centro = new THREE.Vector2(0, 0);
@@ -39,6 +44,9 @@ export class Interaccion {
     this.rayo.setFromCamera(this.centro, this.camara);
     const impactos = this.rayo.intersectObjects(this.objetivos, true);
     for (const imp of impactos) {
+      // El rayo de Three.js también choca con objetos ocultos (frascos aún no aparecidos en el caño,
+      // objetos ya recogidos): esos no deben tapar lo que sí se ve.
+      if (!visibleEnEscena(imp.object)) continue;
       let o = imp.object, def = null;
       while (o && !def) { def = o.userData.interactivo; o = o.parent; }
       if (this.llevando && def === this.llevando.def) continue;

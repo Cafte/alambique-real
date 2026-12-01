@@ -1,6 +1,25 @@
 // Utilidades de construcción: materiales compartidos, cajas con colisión, muros con huecos.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from '../motor/texturas.js';
+
+// Muros, suelos y techos comparten un material por tipo; la repetición de la textura se lleva a
+// las coordenadas UV de cada malla (antes cada tramo clonaba material y textura, y no se podían
+// fusionar).
+const repetidos = new Map();
+function materialRepetido(mat) {
+  if (!repetidos.has(mat)) {
+    const m = mat.clone();
+    for (const k of ['map', 'bumpMap']) if (mat[k]) { m[k] = mat[k].clone(); m[k].repeat.set(1, 1); m[k].needsUpdate = true; }
+    repetidos.set(mat, m);
+  }
+  return repetidos.get(mat);
+}
+function escalarUV(geo, su, sv) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  uv.needsUpdate = true;
+}
 
 let mats = null;
 export function materiales() {
@@ -42,6 +61,52 @@ export class Constructor {
     this.escena = escena;
     this.mundo = mundo;
     this.ocluyen = [];
+    this.registro = null;
+  }
+
+  // Registra las mallas creadas a partir de ahora para fusionarlas después (decoración estática).
+  empezarRegistro() { this.registro = []; }
+
+  // Junta las mallas registradas que comparten material, sombras, oclusión y clave (la sala) en
+  // una sola malla: cientos de llamadas de dibujo pasan a unas pocas decenas.
+  fusionarRegistro({ excluir = () => false, clave = () => '' } = {}) {
+    const lista = this.registro || [];
+    this.registro = null;
+    this.escena.updateMatrixWorld(true);
+    const grupos = new Map();
+    for (const m of lista) {
+      if (!m.parent || excluir(m) || Array.isArray(m.material)) continue;
+      const ocluye = this.ocluyen.includes(m);
+      const k = `${m.material.uuid}|${m.castShadow}|${m.receiveShadow}|${ocluye}|${clave(m)}`;
+      if (!grupos.has(k)) grupos.set(k, { ocluye, mallas: [] });
+      grupos.get(k).mallas.push(m);
+    }
+    let antes = 0, despues = 0;
+    for (const { ocluye, mallas } of grupos.values()) {
+      if (mallas.length < 2) continue;
+      const indexadas = mallas.every((m) => m.geometry.index);
+      const geos = mallas.map((m) => {
+        let g = m.geometry.clone().applyMatrix4(m.matrixWorld);
+        if (!indexadas && g.index) g = g.toNonIndexed();
+        for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a);
+        g.morphAttributes = {};
+        return g;
+      });
+      const geo = mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!geo) continue;
+      const f = new THREE.Mesh(geo, mallas[0].material);
+      f.castShadow = mallas[0].castShadow; f.receiveShadow = mallas[0].receiveShadow;
+      f.matrixAutoUpdate = false;
+      this.escena.add(f);
+      for (const m of mallas) {
+        m.parent.remove(m); m.geometry.dispose();
+        const i = this.ocluyen.indexOf(m); if (i >= 0) this.ocluyen.splice(i, 1);
+      }
+      if (ocluye) this.ocluyen.push(f);
+      antes += mallas.length; despues++;
+    }
+    return { antes, despues };
   }
 
   malla(geo, mat, pos, { sombra = true, recibe = true, ocluye = true, padre = this.escena, rot } = {}) {
@@ -51,6 +116,7 @@ export class Constructor {
     m.castShadow = sombra; m.receiveShadow = recibe;
     padre.add(m);
     if (ocluye) this.ocluyen.push(m);
+    this.registro?.push(m);
     return m;
   }
 
@@ -80,27 +146,24 @@ export class Constructor {
     for (const [d, h, y0, y1] of tramos) {
       if (y1 - y0 <= 0.01 || h - d <= 0.01) continue;
       const centro = (d + h) / 2, largo = h - d, altoT = y1 - y0;
-      const mat2 = mat.clone();
-      if (mat.map) { mat2.map = mat.map.clone(); mat2.map.needsUpdate = true; mat2.map.repeat.set(largo / 3, altoT / 3); }
-      if (eje === 'x') this.caja(centro, y0, fijo, largo, altoT, grosor, mat2, { etiqueta: 'muro' });
-      else this.caja(fijo, y0, centro, grosor, altoT, largo, mat2, { etiqueta: 'muro' });
+      const m = eje === 'x' ? this.caja(centro, y0, fijo, largo, altoT, grosor, materialRepetido(mat), { etiqueta: 'muro' })
+        : this.caja(fijo, y0, centro, grosor, altoT, largo, materialRepetido(mat), { etiqueta: 'muro' });
+      escalarUV(m.geometry, largo / 3, altoT / 3);
     }
   }
 
   suelo(x0, z0, x1, z1, mat, y = 0) {
     const w = x1 - x0, d = z1 - z0;
-    const m = mat.clone();
-    if (mat.map) { m.map = mat.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(w / 2.5, d / 2.5); }
-    const malla = this.malla(new THREE.PlaneGeometry(w, d), m, [(x0 + x1) / 2, y, (z0 + z1) / 2], { sombra: false, rot: [-Math.PI / 2, 0, 0], ocluye: true });
+    const geo = new THREE.PlaneGeometry(w, d); escalarUV(geo, w / 2.5, d / 2.5);
+    const malla = this.malla(geo, materialRepetido(mat), [(x0 + x1) / 2, y, (z0 + z1) / 2], { sombra: false, rot: [-Math.PI / 2, 0, 0], ocluye: true });
     this.mundo.agregar([x0 - 0.5, y - 1, z0 - 0.5], [x1 + 0.5, y, z1 + 0.5], 'suelo');
     return malla;
   }
 
   techo(x0, z0, x1, z1, y, mat) {
     const w = x1 - x0, d = z1 - z0;
-    const m = mat.clone();
-    if (mat.map) { m.map = mat.map.clone(); m.map.needsUpdate = true; m.map.repeat.set(w / 3, d / 3); }
-    this.malla(new THREE.PlaneGeometry(w, d), m, [(x0 + x1) / 2, y, (z0 + z1) / 2], { sombra: false, rot: [Math.PI / 2, 0, 0], ocluye: false });
+    const geo = new THREE.PlaneGeometry(w, d); escalarUV(geo, w / 3, d / 3);
+    this.malla(geo, materialRepetido(mat), [(x0 + x1) / 2, y, (z0 + z1) / 2], { sombra: false, rot: [Math.PI / 2, 0, 0], ocluye: false });
     this.mundo.agregar([x0 - 0.5, y, z0 - 0.5], [x1 + 0.5, y + 1, z1 + 0.5], 'techo');
     // Vigas decorativas.
     const mat2 = materiales().madera;

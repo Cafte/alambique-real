@@ -1910,3 +1910,15 @@ pero sigue sin dejarme abrir el cajon de lave nevcesito que acomodes ese error y
 - Notas: la nota de la puerta principal, la placa del péndulo y las páginas del Códice se abrían sin poner el juego en estado de nota, así que E volvía a interactuar y Esc soltaba el ratón y abría la pausa. Todas pasan por `J.leer()`, que suelta el ratón a propósito; E, Espacio, Intro, Esc o un clic cierran la nota y vuelven a capturar el ratón (`src/juego3d/juego.js`).
 - Atajos: Ctrl ya no agacha (agacharse es C), así que Ctrl+W ya no se pulsa al avanzar agachado; en partida se bloquean los demás atajos con Ctrl/Alt y se pide confirmación antes de cerrar la pestaña (Ctrl+W no se puede anular desde una página) (`src/juego3d/motor/entrada.js`, `juego.js`).
 - Verificado en el navegador: notas, cajón desde varias posiciones, llave y puerta del salón. `npm test` 77/77 y `npm run build` sin errores.
+
+---
+
+## 98. Revisar y corregir errores; optimizar
+
+```
+el juego tiene mucos erorres corrige todo slos errore sque tenga revisalo y corrigelos y segundo optimizalo esgta muy mal optimizado
+```
+
+- Auditoría automática en el navegador: para cada interactivo y cada etapa de la historia (25 banderas) se comprueba que se pueda apuntar desde algún sitio libre (de pie, agachado o encima de cajas). Errores encontrados y corregidos: el pedernal (caja de herramientas) y los radios (caja de la bodega) estaban tapados por el cuerpo macizo de su caja aunque se abriera la tapa; el elixir invisible en el caño tapaba la segunda esencia (el rayo chocaba con objetos ocultos; `sistemas/interaccion.js` ahora los ignora); la página del Códice sobre el armario solo se alcanzaba desde 2 sitios (alcance 3,2 m); los cajones del taller responden en todo el cajón. Probado con la tecla E real.
+- Optimización: grupo fijo de luces puntuales (`motor/luces.js`), sombras solo cuando algo se mueve, fusión de la geometría estática por sala y material (`Constructor.fusionarRegistro`), materiales de muros/suelos/techos compartidos con UV escaladas, materiales de frascos compartidos y resolución dinámica. Luces por píxel 24 → 7; llamadas de dibujo ~730 → ~355 (vestíbulo) y ~655 → ~265 (salón); en la GPU del equipo (Intel HD 620) el cuadro sincronizado bajó de ~28 ms a ~14 ms.
+- Avisos de la consola eliminados: PCFSoftShadowMap → PCFShadowMap y THREE.Clock → THREE.Timer. `npm test` 77/77 y `npm run build` sin errores.
