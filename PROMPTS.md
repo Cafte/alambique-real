@@ -1885,3 +1885,15 @@ pruebas y PROGRESS.md, conservando el alambique y su finalidad educativa). Texto
 - Historia original (la Torre Ámbar, el Maestro Arbós y la Corona), 9 etapas, 2 encargos secundarios, 6 páginas del Códice con el modelo real, 3 acertijos, 2 finales con matices y epílogo.
 - `test/juego3d.test.js` (12 pruebas): `npm test` 77/77; `npm run build` sin errores. Recorrido completo verificado en el navegador. Detalle en `PROGRESS.md`. Sin commit (la carpeta no es un repositorio git) ni despliegue en Netlify.
 
+
+---
+
+## 96. No se encuentra la llave al inicio
+
+```
+en el inicio del juego no encutro la llave
+si haz los cambios en el git
+```
+
+- La llave del salón está en el cajón del atril, pero el cajón quedaba dentro del mueble (frente en z ≈ 13,02 y cara del atril en z = 13,05): no se veía y el atril tapaba el rayo de interacción. En `src/juego3d/mundo/historia.js` el cajón pasa a z = 12,86 (el frente asoma), todo el cajón es interactivo (también el pomo) y la llave es 1,4 veces más grande y queda más cerca del borde.
+- Verificado en el navegador: aparece «Abrir el cajón del atril» y luego «Tomar la llave de hierro», y la llave entra al inventario. `npm test` 77/77.

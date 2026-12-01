@@ -131,11 +131,12 @@ export function crearHistoria(J) {
   const carta = nota(new THREE.Vector3(2.2, 1.13, 12.8), [-Math.PI / 2 - 0.25 + Math.PI / 2 - Math.PI / 2, 0, 0], [0.26, 0.34]);
   carta.rotation.set(-Math.PI / 2 + 0.25, 0, 0);
   reg(carta, { texto: () => 'Leer la carta', usar: () => J.leer('cartaMaestro', 'cartaLeida') });
-  const cajonAtril = cajon(J.escena, { x: 2.2, y: 0.75, z: 12.8, ancho: 0.45, alto: 0.16, fondo: 0.44, sale: 0.3 });
+  // El frente del cajón asoma 3 cm por delante del atril (cara en z = 13,05) para que se vea y el rayo lo alcance.
+  const cajonAtril = cajon(J.escena, { x: 2.2, y: 0.75, z: 12.86, ancho: 0.45, alto: 0.16, fondo: 0.44, sale: 0.3 });
   const llave = new THREE.Group();
-  { const a = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 12), M.hierro); llave.add(a); const v = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), M.hierro); v.position.x = 0.08; llave.add(v); const d = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.012), M.hierro); d.position.set(0.12, -0.015, 0); llave.add(d); llave.rotation.x = -Math.PI / 2; llave.position.set(0, -0.05, 0); }
+  { const a = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 12), M.hierro); llave.add(a); const v = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), M.hierro); v.position.x = 0.08; llave.add(v); const d = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.012), M.hierro); d.position.set(0.12, -0.015, 0); llave.add(d); llave.rotation.x = -Math.PI / 2; llave.scale.setScalar(1.4); llave.position.set(0, -0.035, 0.06); }
   cajonAtril.g.add(llave);
-  reg(cajonAtril.frente, { texto: () => (cajonAtril.abierto ? null : 'Abrir el cajón del atril'), usar: () => cajonAtril.abrir() });
+  reg(cajonAtril.g, { texto: () => (cajonAtril.abierto ? null : 'Abrir el cajón del atril'), usar: () => cajonAtril.abrir() });
   recogible(llave, { id: 'llaveSalon', bandera: 'tieneLlaveSalon', texto: 'Tomar la llave de hierro', visibleSi: () => true });
   cajonAtril.g.add(llave); // recogible la añadió a la escena; vuelve al cajón
   sinc(() => { if (tiene('tieneLlaveSalon')) cajonAtril.abrir(true); });
