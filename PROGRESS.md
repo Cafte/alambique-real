@@ -67,6 +67,9 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
 - (01-12-2026) Interfaz: el panel del ensayo pasa a la esquina superior izquierda (tapaba el tubo graduado al manipular el volante) y el del volante a la esquina inferior derecha (pisaba los mensajes).
 - (01-12-2026) Farol de mano (F, cruceta arriba en el mando, botón «Farol» en táctil): farol de latón con vela en la mano izquierda; alzado alumbra 13 (alcance 16 m) con parpadeo de llama, bajado vuelve al farol tenue de antes.
 
+- (01-12-2026) Pruebas de lo que faltaba: saltos reales por las cajas hasta las páginas del armario y de la galería (y bajar sin quedar atrapado), agacharse bajo la estantería caída de la bodega; mando simulado (`navigator.getGamepads`) y vista móvil táctil. Error grave: con mando no se podía usar ningún menú (ni empezar partida). Ahora la cruceta mueve el foco, A pulsa, B vuelve (como Esc), Y/Select cierran inventario y diario, y A/B cierran las notas; los deslizadores y listas de ajustes se cambian con izquierda/derecha. En táctil: la ayuda de la mira dice «Usar», el farol se acerca al centro en pantallas verticales y los mensajes hablan de botones, no de teclas.
+- (01-12-2026) Guía del inventario: al guardar el primer objeto se explica cómo abrirlo (teclado, mando o táctil) y para qué sirve; recordatorio fijo de teclas abajo a la izquierda (Inventario, Diario, Farol, Pausa) que se actualiza si se reasignan.
+
 ## Verificación realizada
 
 - `npm test`: **77/77** (65 originales + 12 nuevas en `test/juego3d.test.js`: colisiones, escalones, viga, inventario, acertijos, misiones, historia completa por banderas, ensayos I y II con el modelo, desborde, guardado).

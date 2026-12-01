@@ -101,6 +101,8 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
 .menu button { width: 100%; text-align: left; background: none; border: 0; padding: 9px 0 9px 18px; font-size: 21px; color: var(--texto); cursor: pointer; position: relative; transition: color 140ms ease, transform 160ms var(--ease-out); }
 .menu button::before { content: ""; position: absolute; left: 0; top: 50%; width: 8px; height: 1px; background: var(--laton); transform: scaleX(0); transform-origin: left; transition: transform 160ms var(--ease-out); }
 @media (hover: hover) and (pointer: fine) { .menu button:hover { color: var(--ambar); } .menu button:hover::before { transform: scaleX(1); } }
+/* Foco visible para moverse por los menús con el mando o el teclado. */
+.capa button:focus-visible, .capa input:focus-visible, .capa select:focus-visible { outline: 2px solid var(--ambar); outline-offset: 2px; }
 .menu button:focus-visible { outline: none; color: var(--ambar); }
 .menu button:focus-visible::before { transform: scaleX(1); }
 .menu button:active { transform: scale(0.98); }
@@ -250,3 +252,9 @@ kbd { display: inline-grid; place-items: center; min-width: 1.6em; height: 1.6em
   #hud.en-ensayo .avisos { top: 160px; }
   .manipular { right: 50%; transform: translateX(50%); bottom: 10px; gap: 14px; }
 }
+
+/* Recordatorio de teclas (inventario, diario, farol, pausa). */
+.atajos { position: absolute; left: 24px; bottom: 20px; display: flex; gap: 16px; font-size: 13px; color: var(--texto-tenue); text-shadow: 0 1px 3px #000; opacity: 0.85; }
+.atajos kbd { margin-right: 4px; }
+.tactil-activo .atajos, #hud.en-ensayo .atajos { display: none; }
+@media (max-width: 720px) { .atajos { display: none; } }

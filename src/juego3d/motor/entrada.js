@@ -148,6 +148,13 @@ export class Entrada {
     if (flanco(8)) this.virtual('diario');
     if (flanco(9)) this.virtual('pausa');
     if (flanco(12)) this.virtual('farol');
+    // Menús: cruceta para moverse, A acepta, B vuelve atrás.
+    if (flanco(12)) this.virtual('menuArriba');
+    if (flanco(13)) this.virtual('menuAbajo');
+    if (flanco(14)) this.virtual('menuIzquierda');
+    if (flanco(15)) this.virtual('menuDerecha');
+    if (flanco(0)) this.virtual('menuAceptar');
+    if (flanco(1)) this.virtual('menuAtras');
     if (botones[4]) this.rueda -= 8 * dt; if (botones[5]) this.rueda += 8 * dt;
     this.gamepad.botones = botones; this.gamepad.previos = botones;
   }

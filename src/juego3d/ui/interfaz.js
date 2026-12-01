@@ -37,6 +37,7 @@ export class Interfaz {
         <div class="ayuda-accion"><kbd>E</kbd><span></span></div>
         <div class="objetivo"><small></small><p></p></div>
         <div class="avisos"></div>
+        <div class="atajos"></div>
         <div class="sala"></div>
         <div class="subtitulo"></div>
         <div class="ensayo"><div class="fila"><h3></h3><span class="reloj"></span></div>
@@ -68,14 +69,14 @@ export class Interfaz {
   }
 
   // ---------- HUD ----------
-  mostrarHud(v) { this.hud.classList.toggle('oculto', !v); }
+  mostrarHud(v) { this.hud.classList.toggle('oculto', !v); if (v) this.atajos(); }
   terminarCarga() { $('#capa-carga').classList.add('oculta'); }
 
   ayuda(info, tecla) {
     const span = this.ayudaAccion.querySelector('span'), kbd = this.ayudaAccion.querySelector('kbd');
     const texto = info?.texto || '';
     if (span.textContent !== texto) span.textContent = texto;
-    kbd.textContent = nombreTecla(tecla);
+    kbd.textContent = this.J.entrada?.esTactil ? 'Usar' : nombreTecla(tecla);
     this.ayudaAccion.classList.toggle('visible', Boolean(texto));
     this.mira.classList.toggle('activa', Boolean(info) && info.tipo !== 'soltar');
     this.mira.classList.toggle('llevando', info?.tipo === 'soltar');
@@ -98,7 +99,14 @@ export class Interfaz {
     setTimeout(() => { el.classList.add('saliendo'); setTimeout(() => el.remove(), 320); }, 4200);
     while (this.avisosEl.children.length > 4) this.avisosEl.lastChild.remove();
   }
-  notificarObjeto(id) { this.aviso('Obtenido', OBJETOS[id].nombre, id); }
+  notificarObjeto(id) { this.aviso('Obtenido', OBJETOS[id].nombre, id); this.J.pistaInventario?.(); }
+
+  // Recordatorio fijo de las teclas principales (abajo a la izquierda).
+  atajos() {
+    const t = this.J.ajustes.teclas;
+    const k = (code) => `<kbd>${esc(nombreTecla(code))}</kbd>`;
+    $('.atajos').innerHTML = `<span>${k(t.inventario)} Inventario</span><span>${k(t.diario)} Diario</span><span>${k(t.farol)} Farol</span><span><kbd>Esc</kbd> Pausa</span>`;
+  }
 
   mensaje(texto, duracion = 4200) {
     this.subtituloEl.textContent = texto;

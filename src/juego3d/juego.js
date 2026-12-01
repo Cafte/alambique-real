@@ -147,6 +147,9 @@ export class Juego {
     this.renderer.setSize(innerWidth, innerHeight, false);
     this.camara.aspect = innerWidth / innerHeight;
     this.camara.updateProjectionMatrix();
+    // El farol se acerca al centro en pantallas estrechas (móvil en vertical) para no salirse del encuadre.
+    const medioAncho = 0.3 * Math.tan(THREE.MathUtils.degToRad(this.camara.fov / 2)) * this.camara.aspect;
+    this.farolMano?.position.setX(-Math.min(0.16, medioAncho * 0.62));
   }
 
   // ---------- Estados ----------
@@ -191,7 +194,7 @@ export class Juego {
       this.colocarEnPunto('vestibulo');
       this.empezarJuego();
       this.ui.sala(SALAS.vestibulo.nombre);
-      setTimeout(() => this.ui.mensaje(`La carta del maestro debería estar en el atril. (${nombreTecla(this.ajustes.teclas.farol)}: alzar o bajar el farol)`), 1800);
+      setTimeout(() => this.ui.mensaje(`La carta del maestro debería estar en el atril. (${this.entrada.esTactil ? 'Botón «Farol»' : nombreTecla(this.ajustes.teclas.farol)}: alzar o bajar el farol)`), 1800);
     });
   }
 
@@ -222,6 +225,47 @@ export class Juego {
 
   bloquear() { this.liberacionIntencional = false; this.entrada.bloquear(); }
   liberar() { this.liberacionIntencional = true; this.entrada.liberar(); }
+
+  // Primera vez que algo entra en la alforja: se enseña cómo abrir el inventario.
+  pistaInventario() {
+    if (this.pistas.has('inventario')) return;
+    this.pistas.add('inventario');
+    const como = this.entrada.esTactil ? 'Toca «Inventario» (arriba)' : `Pulsa ${nombreTecla(this.ajustes.teclas.inventario)} (o I; Y en el mando)`;
+    setTimeout(() => this.ui.mensaje(`Lo guardas en la alforja. ${como} para abrir el inventario: ahí examinas los objetos y combinas dos para unirlos.`, 7000), 700);
+  }
+
+  // Menús con el mando: cruceta mueve el foco, A pulsa, B vuelve (como Esc); Y y Select cierran
+  // el inventario y el diario; A o B cierran una nota.
+  navegarMenuMando() {
+    const E = this.entrada, v = (a) => E.pulsadas.has(`virtual:${a}`);
+    if (this.estado === 'capa') {
+      if ((this.capaTipo === 'inventario' && v('inventario')) || (this.capaTipo === 'diario' && v('diario'))) { this.cerrarCapa(); return; }
+      if (this.capaTipo === 'nota' && (v('menuAceptar') || v('menuAtras'))) { this.cerrarCapa(); return; }
+    }
+    const usadas = ['menuArriba', 'menuAbajo', 'menuIzquierda', 'menuDerecha', 'menuAceptar', 'menuAtras'].filter(v);
+    if (!usadas.length) return;
+    if (!this.audio.listo) this.audio.iniciar();
+    if (this.estado === 'intro') { if (v('menuAceptar')) document.getElementById('capa-intro')?.click(); return; }
+    if (v('menuAtras')) { E.alTeclaEspecial?.('Escape'); return; }
+    const capa = document.querySelector('#capa-ajustes.visible') || document.querySelector(`#${this.ui.capaAbierta}.visible`) || document.querySelector('.capa.visible');
+    if (!capa) return;
+    const items = [...capa.querySelectorAll('button:not([disabled]), input, select')].filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const act = document.activeElement;
+    let i = items.indexOf(act);
+    if (v('menuAceptar')) { if (i < 0) items[0].focus({ focusVisible: true }); else act.click(); return; }
+    if ((v('menuIzquierda') || v('menuDerecha')) && i >= 0 && (act.type === 'range' || act.tagName === 'SELECT')) {
+      const d = v('menuDerecha') ? 1 : -1;
+      if (act.type === 'range') act.value = Number(act.value) + d * Number(act.step || 1);
+      else act.selectedIndex = Math.max(0, Math.min(act.options.length - 1, act.selectedIndex + d));
+      act.dispatchEvent(new Event('input', { bubbles: true })); act.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    const d = v('menuAbajo') || v('menuDerecha') ? 1 : -1;
+    i = i < 0 ? 0 : (i + d + items.length) % items.length;
+    items[i].focus({ focusVisible: true });
+    items[i].scrollIntoView?.({ block: 'nearest' });
+  }
 
   ponerFarol(alzado, sonido = true) {
     this.farolAlzado = alzado;
@@ -258,7 +302,8 @@ export class Juego {
     this.estado = 'ajustes';
     this.ui.ajustesPanel(this.ajustes, (k) => {
       if (k === 'restaurarTeclas') this.ajustes.teclas = { ...AJUSTES_INICIALES.teclas };
-      if (k === 'fov') { this.camara.fov = this.ajustes.fov; this.camara.updateProjectionMatrix(); }
+      if (k === 'teclas' || k === 'restaurarTeclas') this.ui.atajos();
+      if (k === 'fov') { this.camara.fov = this.ajustes.fov; this.redimensionar(); }
       if (['musica', 'efectos', 'ambiente'].includes(k)) this.audio.aplicarVolumenes();
       if (k === 'calidad') { this.aplicarResolucion(); this.redimensionar(); }
       if (k === 'sombras') this.renderer.shadowMap.enabled = this.ajustes.sombras;
@@ -568,6 +613,8 @@ export class Juego {
     if (this.entrada.pulsada('pausa') || this.entrada.pulsadas.has('virtual:pausa')) {
       if (this.estado === 'jugando') this.pausar(); else if (this.estado === 'pausa') this.reanudar();
     }
+
+    if (this.estado !== 'jugando' && this.estado !== 'carga') this.navegarMenuMando();
 
     if (this.estado === 'jugando') this.actualizarJuego(dt);
     else if (this.estado === 'titulo' || this.estado === 'intro' || this.estado === 'carga') {

@@ -1935,3 +1935,18 @@ me gustaa ahora quiepr que rvises todo el juego completo o se apasatelo y revisa
 - Paneles: el del ensayo va arriba a la izquierda (tapaba el tubo graduado) y el del volante abajo a la derecha (pisaba los mensajes).
 - Farol de mano con F (cruceta arriba / botón táctil): modelo de latón con vela en `mundo/kit.js` (`crearFarolMano`), luz más fuerte y con parpadeo cuando está alzado.
 - `npm test` 77/77 y `npm run build` sin errores.
+
+---
+
+## 100. Probar lo que faltaba y enseñar a abrir el inventario
+
+```
+prueba lo que te falty
+tambien pon algo que enseñe como ablir el inventario
+```
+
+- Saltos reales por las cajas (páginas del armario y de la galería, bajar sin quedar atrapado) y agacharse bajo la estantería de la bodega: funcionan.
+- Mando simulado: en juego funcionaba (sticks, A, B, X, Y, Select, Start, cruceta arriba = farol), pero los menús no respondían y no se podía ni empezar partida. Añadida navegación de menús con el mando (`Juego.navegarMenuMando`, `Entrada.sondearGamepad`) y foco visible.
+- Vista móvil táctil: palanca, mirar, botones y Usar funcionan; la ayuda dice «Usar», el farol se ve en pantallas verticales y los mensajes nombran botones.
+- Inventario: mensaje al guardar el primer objeto (cómo abrirlo según el control y para qué sirve) y recordatorio fijo de teclas en el HUD.
+- `npm test` 77/77 y `npm run build` sin errores.
