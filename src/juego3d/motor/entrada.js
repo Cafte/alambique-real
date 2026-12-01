@@ -86,7 +86,8 @@ export class Entrada {
   presionada(accion) {
     if (this.abajo.has(this.tecla(accion))) return true;
     if (accion === 'interactuar' && this.abajo.has('Mouse0')) return true;
-    if (accion === 'agacharse' && (this.abajo.has('ControlLeft') || this.tactilAgachado)) return true;
+    // Ctrl ya no agacha: Ctrl+W (avanzar) cerraba la pestaña del navegador. Agacharse es C.
+    if (accion === 'agacharse' && this.tactilAgachado) return true;
     if (accion === 'avanzar' && this.abajo.has('ArrowUp')) return true;
     if (accion === 'retroceder' && this.abajo.has('ArrowDown')) return true;
     if (accion === 'izquierda' && this.abajo.has('ArrowLeft')) return true;

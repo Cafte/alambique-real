@@ -123,10 +123,10 @@ export function crearHistoria(J) {
 
   // ===================== VESTÍBULO =====================
   const puertaPrincipal = puerta({ x: 0, z: 17, eje: 'x', ancho: 1.8, alto: 2.6, mat: M.madera });
-  reg(puertaPrincipal.hoja, { texto: () => 'Probar la puerta principal', usar: () => { J.audio.golpe(0.4); J.ui.leerNota('puertaPrincipal'); } });
+  reg(puertaPrincipal.hoja, { texto: () => 'Probar la puerta principal', usar: () => { J.audio.golpe(0.4); J.leer('puertaPrincipal'); } });
 
   // Atril con la carta y un cajón con la llave.
-  C.caja(2.2, 0, 12.8, 0.6, 1.05, 0.5, M.madera, { etiqueta: 'atril' });
+  const cuerpoAtril = C.caja(2.2, 0, 12.8, 0.6, 1.05, 0.5, M.madera, { etiqueta: 'atril' });
   const tapaAtril = C.caja(2.2, 1.05, 12.8, 0.7, 0.05, 0.55, M.madera, { colision: false }); tapaAtril.rotation.x = -0.25;
   const carta = nota(new THREE.Vector3(2.2, 1.13, 12.8), [-Math.PI / 2 - 0.25 + Math.PI / 2 - Math.PI / 2, 0, 0], [0.26, 0.34]);
   carta.rotation.set(-Math.PI / 2 + 0.25, 0, 0);
@@ -136,9 +136,16 @@ export function crearHistoria(J) {
   const llave = new THREE.Group();
   { const a = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 12), M.hierro); llave.add(a); const v = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.012), M.hierro); v.position.x = 0.08; llave.add(v); const d = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.03, 0.012), M.hierro); d.position.set(0.12, -0.015, 0); llave.add(d); llave.rotation.x = -Math.PI / 2; llave.scale.setScalar(1.4); llave.position.set(0, -0.035, 0.06); }
   cajonAtril.g.add(llave);
-  reg(cajonAtril.g, { texto: () => (cajonAtril.abierto ? null : 'Abrir el cajón del atril'), usar: () => cajonAtril.abrir() });
-  recogible(llave, { id: 'llaveSalon', bandera: 'tieneLlaveSalon', texto: 'Tomar la llave de hierro', visibleSi: () => true });
+  const defLlave = recogible(llave, { id: 'llaveSalon', bandera: 'tieneLlaveSalon', texto: 'Tomar la llave de hierro', visibleSi: () => true });
   cajonAtril.g.add(llave); // recogible la añadió a la escena; vuelve al cajón
+  // El cajón y la llave son blancos pequeños: todo el atril (cuerpo y cajón) abre el cajón y,
+  // ya abierto, toma la llave, para no exigir apuntar al milímetro.
+  const atrilCajon = {
+    texto: () => (!cajonAtril.abierto ? 'Abrir el cajón del atril' : llave.visible ? 'Tomar la llave de hierro' : null),
+    usar: () => { if (!cajonAtril.abierto) cajonAtril.abrir(); else if (llave.visible) defLlave.usar(); }
+  };
+  reg(cuerpoAtril, { ...atrilCajon });
+  reg(cajonAtril.g, { ...atrilCajon });
   sinc(() => { if (tiene('tieneLlaveSalon')) cajonAtril.abrir(true); });
 
   // Puerta del salón.
@@ -255,7 +262,7 @@ export function crearHistoria(J) {
   const caraReloj = C.malla(new THREE.BoxGeometry(0.05, 2.2, 0.45), new THREE.MeshBasicMaterial({ visible: false }), [-8.17, 1.15, 7.6], { ocluye: false, sombra: false });
   reg(caraReloj, {
     texto: () => (tiene('penduloColgado') ? null : inv.tiene('pendulo') ? 'Colgar el péndulo' : 'Examinar el reloj de pie'),
-    usar: () => { if (inv.tiene('pendulo')) { inv.quitar('pendulo'); poner('penduloColgado'); pendulo.visible = true; J.audio.campana(0.25); msg(MENSAJES.pendulo); } else J.ui.leerNota('placaPendulo'); }
+    usar: () => { if (inv.tiene('pendulo')) { inv.quitar('pendulo'); poner('penduloColgado'); pendulo.visible = true; J.audio.campana(0.25); msg(MENSAJES.pendulo); } else J.leer('placaPendulo'); }
   });
   sinc(() => { pendulo.visible = tiene('penduloColgado'); });
   J.animar((dt) => { if (pendulo.visible) { pendulo.userData.t = (pendulo.userData.t || 0) + dt; pendulo.rotation.x = Math.sin(pendulo.userData.t * Math.PI) * 0.18; } return false; });
@@ -445,7 +452,7 @@ export function crearHistoria(J) {
     const destello = new THREE.PointLight(0xffc860, 0.5, 1.2, 2); destello.position.set(x, y + 0.2, z); J.escena.add(destello);
     reg(m, {
       texto: () => (m.visible ? 'Recoger la página del Códice' : null),
-      usar: () => { m.visible = false; destello.visible = false; poner(`pagina_${pg.id}`); J.audio.recoger(); J.ui.mostrarPagina(pg); J.revisarMejoras(); }
+      usar: () => { m.visible = false; destello.visible = false; poner(`pagina_${pg.id}`); J.audio.recoger(); J.leer(null, null, pg); J.revisarMejoras(); }
     });
     sinc(() => { m.visible = !tiene(`pagina_${pg.id}`); destello.visible = m.visible; J.inter.lista.find((d) => d.objeto === m).activo = m.visible; });
   }

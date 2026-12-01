@@ -15,7 +15,7 @@ import { Alambique } from './mundo/alambique.js';
 import { crearHistoria } from './mundo/historia.js';
 import { Jugador } from './jugador/jugador.js';
 import { Interaccion } from './sistemas/interaccion.js';
-import { Entrada } from './motor/entrada.js';
+import { Entrada, nombreTecla } from './motor/entrada.js';
 import { Audio } from './motor/audio.js';
 import { Interfaz } from './ui/interfaz.js';
 
@@ -247,9 +247,14 @@ export class Juego {
     if (!this.entrada.bloqueado) this.bloquear();
   }
 
-  leer(id, bandera) {
-    this.ui.leerNota(id);
-    this.estado = 'capa'; this.capaTipo = 'nota';
+  // Abre una nota (o una página del Códice) como capa: el juego se detiene y se suelta el ratón
+  // a propósito, para que Esc cierre la nota en vez de soltar el bloqueo y abrir la pausa.
+  leer(id, bandera, pagina) {
+    if (this.estado !== 'jugando' && this.estado !== 'capa') return;
+    this.soltarVolante();
+    if (pagina) this.ui.mostrarPagina(pagina); else this.ui.leerNota(id);
+    this.estado = 'capa'; this.capaTipo = 'nota'; this.desdePausa = false;
+    this.liberar();
     this.audio.chasquidoGrave(0.15);
     if (bandera) this.banderas.poner(bandera);
   }
@@ -292,7 +297,16 @@ export class Juego {
             (this.capaTipo === 'diario' && code === t.diario)) this.cerrarCapa();
       }
     };
+    // Esc no cuenta como gesto del usuario: si al cerrar una nota con Esc el navegador no deja
+    // volver a capturar el ratón, se avisa de que basta un clic.
+    document.addEventListener('pointerlockerror', () => { if (this.estado === 'jugando' && !this.entrada.arrastre) this.ui.mensaje('Haz clic para volver a mirar con el ratón.', 2500); });
+    // Un clic sobre la nota también la cierra (y vuelve a capturar el ratón).
+    document.querySelector('#capa-nota')?.addEventListener('click', () => { if (this.estado === 'capa' && this.capaTipo === 'nota') this.cerrarCapa(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'jugando') this.pausar(); });
+    // Atajos del navegador: Ctrl+W, Ctrl+T, etc. no se pueden anular desde la página, así que en
+    // partida se pide confirmación antes de cerrar la pestaña; los demás atajos con Ctrl se bloquean.
+    addEventListener('beforeunload', (e) => { if (this.estado !== 'titulo' && this.estado !== 'carga') { e.preventDefault(); e.returnValue = ''; } });
+    addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey || e.altKey) && this.estado !== 'titulo' && this.estado !== 'carga' && !e.target.closest?.('input, textarea, select')) e.preventDefault(); });
   }
 
   // ---------- Volantes ----------
@@ -593,7 +607,7 @@ export class Juego {
       if (this.pistas.has(z.clave) || !z.si()) continue;
       if (pos[0] > z.min[0] && pos[0] < z.max[0] && pos[2] > z.min[1] && pos[2] < z.max[1]) {
         this.pistas.add(z.clave);
-        this.ui.mensaje(`${z.mensaje} (${z.clave === 'agacharse' ? 'mantén C o Ctrl' : 'Espacio'})`);
+        this.ui.mensaje(`${z.mensaje} (${z.clave === 'agacharse' ? `mantén ${nombreTecla(this.ajustes.teclas.agacharse)}` : 'Espacio'})`);
       }
     }
     if (pos[1] > -1 && this.jugador.cuerpo.enSuelo) this.jugador.puntoSeguro = { pos: [...pos], yaw: this.jugador.yaw };

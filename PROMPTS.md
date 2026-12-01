@@ -1897,3 +1897,16 @@ si haz los cambios en el git
 
 - La llave del salón está en el cajón del atril, pero el cajón quedaba dentro del mueble (frente en z ≈ 13,02 y cara del atril en z = 13,05): no se veía y el atril tapaba el rayo de interacción. En `src/juego3d/mundo/historia.js` el cajón pasa a z = 12,86 (el frente asoma), todo el cajón es interactivo (también el pomo) y la llave es 1,4 veces más grande y queda más cerca del borde.
 - Verificado en el navegador: aparece «Abrir el cajón del atril» y luego «Tomar la llave de hierro», y la llave entra al inventario. `npm test` 77/77.
+
+---
+
+## 97. Cajón de la llave, notas con Esc/E y Ctrl+W
+
+```
+pero sigue sin dejarme abrir el cajon de lave nevcesito que acomodes ese error y tambien caudno quiero salir de la nota y espicho esc me abre le menu de pausa y me saca el mouse y la e no sirve para cerrarlo y los botones afectan al pc por ejemplo si tengo control mas w me cierra la pagina cofrriege todos los errores y sube todo al hit tood los cambios
+```
+
+- Cajón: el frente solo asomaba 3 cm y se detectaba con un único ángulo de la mira. Ahora todo el atril (cuerpo y cajón) abre el cajón y, ya abierto, toma la llave (`src/juego3d/mundo/historia.js`).
+- Notas: la nota de la puerta principal, la placa del péndulo y las páginas del Códice se abrían sin poner el juego en estado de nota, así que E volvía a interactuar y Esc soltaba el ratón y abría la pausa. Todas pasan por `J.leer()`, que suelta el ratón a propósito; E, Espacio, Intro, Esc o un clic cierran la nota y vuelven a capturar el ratón (`src/juego3d/juego.js`).
+- Atajos: Ctrl ya no agacha (agacharse es C), así que Ctrl+W ya no se pulsa al avanzar agachado; en partida se bloquean los demás atajos con Ctrl/Alt y se pide confirmación antes de cerrar la pestaña (Ctrl+W no se puede anular desde una página) (`src/juego3d/motor/entrada.js`, `juego.js`).
+- Verificado en el navegador: notas, cajón desde varias posiciones, llave y puerta del salón. `npm test` 77/77 y `npm run build` sin errores.
