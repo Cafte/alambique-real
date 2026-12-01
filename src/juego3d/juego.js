@@ -1,0 +1,602 @@
+// Orquestador del juego 3D: renderizado, estados (título, intro, juego, pausa, capas, final),
+// ensayos del alambique sobre el modelo del proyecto, guardado y eventos del mundo.
+import * as THREE from 'three';
+import { MundoColision } from './logica/colisiones.js';
+import { Inventario } from './logica/inventario.js';
+import { Banderas, Misiones } from './logica/misiones.js';
+import { Ensayo, AVISO_PREVIO } from './logica/ensayo.js';
+import { crearAlmacen, AJUSTES_INICIALES } from './logica/guardado.js';
+import { OBJETOS, RECETAS } from './datos/objetos.js';
+import { ETAPAS, SECUNDARIAS, PUNTOS } from './datos/misiones.js';
+import { INTRO, NOTAS, MEJORAS, FINALES, MENSAJES, PAGINAS } from './datos/textos.js';
+import { Constructor } from './mundo/kit.js';
+import { construirEscenario, salaEn, SALAS } from './mundo/escenario.js';
+import { Alambique } from './mundo/alambique.js';
+import { crearHistoria } from './mundo/historia.js';
+import { Jugador } from './jugador/jugador.js';
+import { Interaccion } from './sistemas/interaccion.js';
+import { Entrada } from './motor/entrada.js';
+import { Audio } from './motor/audio.js';
+import { Interfaz } from './ui/interfaz.js';
+
+const CALIDADES = {
+  baja: { pixeles: 0.7, sombraMapa: 1024, antialias: false },
+  media: { pixeles: 1, sombraMapa: 2048, antialias: true },
+  alta: { pixeles: 1.75, sombraMapa: 4096, antialias: true }
+};
+const ETIQUETA_ENSAYO = { 1: 'Ensayo I · El Primer Destilado', 2: 'Ensayo II · La Demanda del Caldero Real', 3: 'Ensayo III · El Elixir Doble' };
+
+export class Juego {
+  constructor(raiz) {
+    this.raiz = raiz;
+    this.almacen = crearAlmacen();
+    this.ajustes = this.almacen.cargarAjustes();
+    this.estado = 'carga';
+    this.animaciones = [];
+    this.zonas = [];
+    this.emisores = [];
+    this.pistas = new Set();
+    this.mejores = {};
+    this.intentos = 0;
+    this.tiempoJuego = 0;
+    this.mandos = [0, 1];
+    this.valvulas = [0, 1];
+    this.niveles = [0.0, 0.0];
+    this.manipulando = null;
+    this.ensayo = null;
+    this.salaActual = null;
+    this.liberacionIntencional = false;
+  }
+
+  get ensayoActivo() { return Boolean(this.ensayo && this.ensayo.estado === 'corriendo'); }
+
+  iniciar() {
+    const calidad = { ...CALIDADES[this.ajustes.calidad] || CALIDADES.media, sombras: this.ajustes.sombras };
+    this.canvas = document.getElementById('lienzo3d');
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: calidad.antialias, powerPreference: 'high-performance' });
+    } catch (e) {
+      this.raiz.innerHTML = '<p style="padding:40px;font-family:serif;color:#eadfca">Tu navegador no pudo iniciar WebGL. Prueba con otro navegador o activa la aceleración por hardware.</p>';
+      throw e;
+    }
+    const r = this.renderer;
+    r.outputColorSpace = THREE.SRGBColorSpace;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.35;
+    r.shadowMap.enabled = calidad.sombras; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.aplicarResolucion();
+
+    this.escena = new THREE.Scene();
+    this.escena.background = new THREE.Color(0x07060a);
+    this.escena.fog = new THREE.FogExp2(0x0b0908, 0.028);
+    this.camara = new THREE.PerspectiveCamera(this.ajustes.fov, innerWidth / innerHeight, 0.05, 80);
+    this.escena.add(this.camara);
+    // Farol del aprendiz: luz cálida que acompaña a la cámara.
+    this.farol = new THREE.PointLight(0xffb070, 7, 11, 1.6);
+    this.farol.position.set(0.25, -0.2, 0.1);
+    this.camara.add(this.farol);
+
+    this.mundo = new MundoColision();
+    this.C = new Constructor(this.escena, this.mundo);
+    this.audio = new Audio(this.ajustes);
+    this.entrada = new Entrada(this.canvas, this.ajustes);
+    this.ui = new Interfaz(this.raiz, this);
+    this.entrada.instalarTactil(document.getElementById('hud'));
+
+    this.banderas = new Banderas();
+    this.inv = new Inventario(OBJETOS, RECETAS);
+    this.misiones = new Misiones(ETAPAS, SECUNDARIAS, this.banderas);
+
+    this.escenario = construirEscenario(this.escena, this.C, calidad);
+    this.alambique = new Alambique(this.escena, this.C);
+    this.inter = new Interaccion(this.camara, this.mundo, this.C.ocluyen);
+    this.jugador = new Jugador(this.camara, this.mundo, this.ajustes);
+    this.historia = crearHistoria(this);
+    this.jugador.superficie = (p) => { const s = salaEn(p[0], p[2]); return SALAS[s].suelo === 'madera' ? 'madera' : 'piedra'; };
+    this.jugador.alPaso = (sup, f) => this.audio.paso(sup, f);
+    this.jugador.alAterrizar = (f) => this.audio.paso('piedra', 0.6 + f);
+    this.audio.alTrueno = () => this.relampago();
+
+    this.instalarEventos();
+    this.historia.sincronizar();
+    addEventListener('resize', () => this.redimensionar());
+    this.redimensionar();
+    this.reloj = new THREE.Clock();
+    this.renderer.setAnimationLoop(() => this.cuadro());
+    // Compila sombreadores antes de mostrar el título para evitar tirones.
+    this.renderer.compile(this.escena, this.camara);
+    setTimeout(() => { this.ui.terminarCarga(); this.mostrarTitulo(); }, 300);
+  }
+
+  aplicarResolucion() {
+    const c = CALIDADES[this.ajustes.calidad] || CALIDADES.media;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, c.pixeles));
+  }
+
+  redimensionar() {
+    this.renderer.setSize(innerWidth, innerHeight, false);
+    this.camara.aspect = innerWidth / innerHeight;
+    this.camara.updateProjectionMatrix();
+  }
+
+  // ---------- Estados ----------
+  mostrarTitulo() {
+    this.estado = 'titulo';
+    this.ui.mostrarHud(false);
+    this.audio.reproducirMusica('musica_menu');
+    const guardada = this.almacen.cargar();
+    this.ui.titulo({ hayPartida: Boolean(guardada), fecha: guardada?.fecha }, {
+      continuar: () => this.cargarPartida(),
+      nueva: () => this.nuevaPartida(),
+      ajustes: () => this.abrirAjustes(() => this.mostrarTitulo()),
+      clasico: () => { location.href = './clasico.html'; }
+    });
+  }
+
+  reiniciarEstado(datos) {
+    this.banderas.valores = { ...(datos?.banderas || {}) };
+    this.inv.restaurar(datos?.inventario || []);
+    this.ui.notasLeidas = new Set(datos?.notas || []);
+    this.mejores = datos?.mejores || {};
+    this.intentos = datos?.intentos || 0;
+    this.tiempoJuego = datos?.tiempo || 0;
+    this.pistas = new Set();
+    this.ensayo = null; this.manipulando = null;
+    this.misiones.sincronizar();
+    this.historia.sincronizar();
+    const b = this.banderas;
+    this.niveles = b.tiene('ensayo3') ? [1.2, 0.8] : b.tiene('ensayo2') ? [1.0, 0] : b.tiene('ensayo1') ? [1.5, 0] : [0, 0];
+    this.mandos = [b.tiene('ensayo1') ? Math.sqrt(this.niveles[0]) / 2 : 0, 1];
+    this.valvulas = [...this.mandos];
+    this.ultimaEtapa = this.misiones.actual?.id;
+  }
+
+  nuevaPartida() {
+    this.almacen.borrar();
+    this.reiniciarEstado(null);
+    this.ui.cerrar('capa-titulo');
+    this.estado = 'intro';
+    this.audio.reproducirMusica(null);
+    this.ui.intro(INTRO, () => {
+      this.colocarEnPunto('vestibulo');
+      this.empezarJuego();
+      this.ui.sala(SALAS.vestibulo.nombre);
+      setTimeout(() => this.ui.mensaje('La carta del maestro debería estar en el atril.'), 1800);
+    });
+  }
+
+  cargarPartida() {
+    const d = this.almacen.cargar();
+    if (!d) return this.nuevaPartida();
+    this.reiniciarEstado(d);
+    this.ui.cerrar('capa-titulo');
+    this.colocarEnPunto(d.punto);
+    this.empezarJuego();
+    this.ui.mensaje('Partida cargada.', 2000);
+  }
+
+  colocarEnPunto(id) {
+    const p = PUNTOS[id] || PUNTOS.vestibulo;
+    this.jugador.colocar(p.pos, p.yaw);
+    this.jugador.puntoSeguro = p;
+    this.salaActual = null;
+  }
+
+  empezarJuego() {
+    this.estado = 'jugando';
+    this.ui.mostrarHud(true);
+    this.audio.reproducirMusica(this.ensayoActivo ? 'musica_operacion' : 'musica_menu');
+    this.actualizarObjetivo(false);
+    this.bloquear();
+  }
+
+  bloquear() { this.liberacionIntencional = false; this.entrada.bloquear(); }
+  liberar() { this.liberacionIntencional = true; this.entrada.liberar(); }
+
+  pausar() {
+    if (this.estado !== 'jugando') return;
+    this.soltarVolante();
+    this.estado = 'pausa';
+    this.liberar();
+    this.ui.pausa({
+      seguir: () => this.reanudar(),
+      diario: () => { this.ui.cerrar('capa-pausa'); this.abrirCapa('diario', true); },
+      guardar: () => { const ok = this.guardar(this.puntoActual()); this.ui.mensaje(ok ? 'Partida guardada.' : 'No se pudo guardar.', 2000); },
+      ajustes: () => this.abrirAjustes(() => { this.estado = 'jugando'; this.pausar(); this.estado = 'pausa'; }),
+      menu: () => { this.ui.cerrar('capa-pausa'); this.ensayo = null; this.mostrarTitulo(); }
+    });
+  }
+
+  reanudar() {
+    this.ui.cerrar();
+    this.estado = 'jugando';
+    this.bloquear();
+  }
+
+  abrirAjustes(alCerrar) {
+    const anterior = this.estado;
+    this.estado = 'ajustes';
+    this.ui.ajustesPanel(this.ajustes, (k) => {
+      if (k === 'restaurarTeclas') this.ajustes.teclas = { ...AJUSTES_INICIALES.teclas };
+      if (k === 'fov') { this.camara.fov = this.ajustes.fov; this.camara.updateProjectionMatrix(); }
+      if (['musica', 'efectos', 'ambiente'].includes(k)) this.audio.aplicarVolumenes();
+      if (k === 'calidad') { this.aplicarResolucion(); this.redimensionar(); }
+      if (k === 'sombras') this.renderer.shadowMap.enabled = this.ajustes.sombras;
+      this.almacen.guardarAjustes(this.ajustes);
+    }, () => { this.ui.cerrar('capa-ajustes'); this.estado = anterior; alCerrar(); });
+  }
+
+  // Capas que pausan la acción: nota, inventario, diario.
+  abrirCapa(tipo, desdePausa = false) {
+    this.soltarVolante();
+    this.desdePausa = desdePausa;
+    this.estado = 'capa';
+    this.capaTipo = tipo;
+    if (tipo === 'inventario') { this.liberar(); this.ui.inventario(); }
+    if (tipo === 'diario') { this.liberar(); this.ui.diario(); }
+  }
+
+  cerrarCapa() {
+    // La tecla que cierra la capa no debe volver a usarse en este mismo cuadro.
+    this.entrada.pulsadas.clear();
+    if (this.ui.volverA === 'diario' && this.capaTipo === 'nota') { this.ui.volverA = null; this.capaTipo = 'diario'; this.ui.diario(); return; }
+    this.ui.volverA = null;
+    this.ui.cerrar();
+    if (this.desdePausa) { this.desdePausa = false; this.estado = 'jugando'; this.pausar(); return; }
+    this.estado = 'jugando';
+    this.alCerrarNota?.(); this.alCerrarNota = null;
+    if (!this.entrada.bloqueado) this.bloquear();
+  }
+
+  leer(id, bandera) {
+    this.ui.leerNota(id);
+    this.estado = 'capa'; this.capaTipo = 'nota';
+    this.audio.chasquidoGrave(0.15);
+    if (bandera) this.banderas.poner(bandera);
+  }
+
+  combinar(a, b) {
+    const r = this.inv.combinar(a, b);
+    if (r.ok) {
+      this.audio.recoger();
+      if (r.resultado === 'volanteMontable') this.banderas.poner('volanteListo');
+      if (r.resultado === 'volanteSalida') this.banderas.poner('volanteSalidaListo');
+      this.ui.aviso('Combinado', r.mensaje, r.resultado);
+    } else { this.audio.error(); this.ui.aviso('Sin efecto', r.mensaje); }
+  }
+
+  instalarEventos() {
+    this.entrada.alPerderBloqueo = () => {
+      if (this.liberacionIntencional) return;
+      if (this.estado === 'jugando') this.pausar();
+    };
+    document.addEventListener('pointerlockchange', () => {
+      if (document.pointerLockElement) this.liberacionIntencional = false;
+    });
+    this.entrada.alModoArrastre = () => this.ui.mensaje('Tu navegador no permite capturar el ratón: arrastra para mirar y haz clic para interactuar. Esc abre la pausa.', 6500);
+    this.canvas.addEventListener('click', () => { if (this.estado === 'jugando' && !this.entrada.bloqueado) this.bloquear(); });
+    this.entrada.alTeclaEspecial = (code) => {
+      this.audio.listo || (this.estado !== 'carga' && this.audio.iniciar());
+      if (code === 'Escape') {
+        if (this.estado === 'capa') this.cerrarCapa();
+        else if (this.estado === 'pausa') this.reanudar();
+        else if (this.estado === 'ajustes') document.querySelector('.panel.ajustes .cerrar')?.click();
+        else if (this.estado === 'resultado') document.querySelector('.panel.resultado [data-a="seguir"]')?.click();
+        else if (this.estado === 'jugando' && this.manipulando) this.soltarVolante();
+        else if (this.estado === 'jugando' && (this.entrada.esTactil || this.entrada.arrastre)) this.pausar();
+        return;
+      }
+      if (this.estado === 'capa') {
+        const t = this.ajustes.teclas;
+        if ((this.capaTipo === 'nota' && (code === t.interactuar || code === 'Space' || code === 'Enter')) ||
+            (this.capaTipo === 'inventario' && (code === t.inventario || code === 'KeyI')) ||
+            (this.capaTipo === 'diario' && code === t.diario)) this.cerrarCapa();
+      }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.estado === 'jugando') this.pausar(); });
+  }
+
+  // ---------- Volantes ----------
+  manipular(i) {
+    if (this.manipulando === i) return this.soltarVolante();
+    this.manipulando = i;
+    this.jugador.bloqueado = true;
+    this.audio.trinquete();
+    if (!this.pistas.has('volante')) { this.pistas.add('volante'); this.ui.mensaje('La mano gira el volante al instante; el vástago lo sigue despacio (aguja roja).'); }
+  }
+  soltarVolante() {
+    if (!this.manipulando) return;
+    this.manipulando = null;
+    this.jugador.bloqueado = false;
+    this.ui.manipular(null);
+  }
+
+  actualizarVolante(dt) {
+    const i = this.manipulando - 1;
+    const [dx] = this.entrada.tomarRaton();
+    let delta = dx * 0.0011 * this.ajustes.sensibilidad - this.entrada.tomarRueda() * 0.03;
+    if (this.entrada.presionada('derecha')) delta += 0.3 * dt;
+    if (this.entrada.presionada('izquierda')) delta -= 0.3 * dt;
+    const antes = this.mandos[i];
+    this.mandos[i] = Math.max(0, Math.min(1, this.mandos[i] + delta));
+    if (Math.floor(antes * 40) !== Math.floor(this.mandos[i] * 40)) this.audio.trinquete();
+    if (delta !== 0 && (this.mandos[i] === 0 || this.mandos[i] === 1) && antes !== this.mandos[i]) this.audio.efecto('sfx_actuador_tope', 0.6);
+    const real = this.ensayoActivo ? (i === 0 ? this.ensayo.v1 : this.ensayo.v2) : this.valvulas[i];
+    this.ui.manipular({ mando: this.mandos[i], real, nombre: i === 0 ? 'Mando de entrada v₁' : 'Mando de salida v₂' });
+    // Alejarse suelta el volante.
+    const centro = i === 0 ? new THREE.Vector3(-0.55, 1.3, 1.62) : new THREE.Vector3(4.55, 0.95, 3.32);
+    if (this.camara.position.distanceTo(centro) > 3.2) this.soltarVolante();
+  }
+
+  // ---------- Ensayos ----------
+  iniciarEnsayo(n) {
+    this.ensayo = new Ensayo(n);
+    this.ensayoN = n;
+    this.intentos++;
+    this.mandos = [this.ensayo.mando1, 1];
+    this.valvulas = [...this.mandos];
+    this.ultimoDentro = false;
+    this.audio.reproducirMusica('musica_operacion');
+    this.audio.efecto('sfx_interfaz_aceptar', 0.6);
+    const textos = {
+      1: 'Sube la cucúrbita de 0,5 a 1,5 m y sostenla. Gira el volante de entrada (v₁).',
+      2: 'Sostén 1,0 m. El sifón de la Corona extraerá esencia a mitad del ensayo.',
+      3: 'Ahora manda el segundo vaso. v₁ lo alimenta en cascada y tarda; v₂ lo vacía al instante (empieza en 1: llévala hacia 0,7). A los 75 s, baja a 0,8 m.'
+    };
+    this.ui.mensaje(textos[n], 6000);
+  }
+
+  abortarEnsayo() {
+    this.ensayo = null;
+    this.soltarVolante();
+    this.ui.ensayo(null);
+    this.audio.reproducirMusica('musica_menu');
+    this.ui.mensaje('Ensayo detenido. La palanca vuelve a su sitio.');
+  }
+
+  actualizarEnsayo(dt) {
+    const e = this.ensayo;
+    e.fijarMandos(this.mandos[0], this.mandos[1]);
+    const eventos = e.avanzar(dt);
+    for (const ev of eventos) this.eventoEnsayo(ev);
+    const h = e.alturas;
+    this.niveles = [h[0], e.nivel.tanques === 2 ? h[1] : this.niveles[1]];
+    this.valvulas = [e.v1, e.v2];
+    if (e.dentro !== this.ultimoDentro && e.estado === 'corriendo') {
+      this.audio.efecto(e.dentro ? 'sfx_modelo_en_banda' : 'sfx_modelo_fuera_banda', 0.35);
+      this.ultimoDentro = e.dentro;
+    }
+    if (!this.ensayo) return;
+    const c = e.nivel.criterio, mejora = (id) => this.banderas.tiene(`pagina_${id}`);
+    const alarma = e.estadoAlarma.some((a) => a.HH) ? 'hh' : e.estadoAlarma.some((a) => a.H) ? 'h' : '';
+    const nPag = PAGINAS.filter((p) => mejora(p.id)).length;
+    this.ui.ensayo({
+      titulo: ETIQUETA_ENSAYO[this.ensayoN],
+      restante: e.nivel.duracion - e.t,
+      etiqueta: e.nivel.tanques === 2 ? 'h₂' : 'h₁',
+      y: e.y, ref: e.referencia, tol: e.tolerancia, dentro: e.dentro,
+      extra: nPag >= 2 ? `v₁ ${e.v1.toFixed(2).replace('.', ',')}${e.nivel.tanques === 2 ? ` · v₂ ${e.v2.toFixed(2).replace('.', ',')}` : ''}` : '',
+      progreso: e.progreso(),
+      umbral: c.tipo === 'consecutivo' ? 1 : c.porcentaje / 100,
+      criterio: c.tipo === 'consecutivo' ? `${e.enBandaSeguido.toFixed(1).replace('.', ',')} s seguidos en banda · se necesitan ${c.segundos} s` : `${(e.progreso() * 100).toFixed(0)} % del tiempo en banda · se necesita ${c.porcentaje} %${e.nivel.falloAlarmaHH ? ' sin runa roja' : ''}`,
+      estado: alarma === 'hh' ? 'Runa roja (HH): ¡la esencia se envenena!' : alarma === 'h' ? 'Runa ámbar (H): nivel alto' : e.perturbacionActiva ? 'El sifón está extrayendo esencia' : '',
+      claseEstado: alarma
+    });
+  }
+
+  eventoEnsayo(ev) {
+    const reloj = this.banderas.tiene('penduloColgado');
+    switch (ev.tipo) {
+      case 'aviso':
+        if (reloj) { this.audio.campana(0.35); this.ui.mensaje(ev.id === 'cambioReferencia' ? `El reloj da la hora: en ${AVISO_PREVIO} s cambiará la receta.` : ev.id === 'sifonInicio' ? `El reloj da la hora: en ${AVISO_PREVIO} s se abrirá el sifón.` : `El reloj da la hora: en ${AVISO_PREVIO} s se cerrará el sifón.`); }
+        break;
+      case 'sifonInicio': this.audio.efecto('sfx_perturbacion_inicio', 0.8); this.audio.reproducirMusica('musica_perturbacion'); this.ui.mensaje('El sifón empieza a extraer 0,08 m³/s. Abre más la entrada o el nivel caerá.'); break;
+      case 'sifonFin': this.audio.efecto('sfx_perturbacion_fin', 0.8); this.audio.reproducirMusica('musica_operacion'); this.ui.mensaje('El sifón se cierra. Ahora sobra esencia: vuelve a cerrar la entrada.'); break;
+      case 'cambioReferencia': this.audio.efecto('sfx_modelo_cambio_referencia', 0.8); this.ui.mensaje('La receta cambia: baja el segundo vaso a 0,8 m.'); break;
+      case 'alarma':
+        this.audio.efecto(ev.nivel === 'HH' ? 'sfx_alarma_hh' : 'sfx_alarma_h', 0.8);
+        if (ev.nivel === 'HH' && !this.ajustes.reducirMovimiento) { this.ui.destello('rojo', 0.6, 900); this.jugador.sacudida = 0.06; }
+        break;
+      case 'fin': this.terminarEnsayo(ev.resultado); break;
+    }
+  }
+
+  terminarEnsayo(res) {
+    const n = this.ensayoN;
+    this.soltarVolante();
+    this.ui.ensayo(null);
+    const titulo = ETIQUETA_ENSAYO[n].split(' · ')[1];
+    if (res.desborde) {
+      this.alambique.estallarDesborde();
+      this.audio.efecto('sfx_modelo_desborde', 1);
+      this.ui.destello('rojo', 0.8, 1400);
+      this.ui.mensaje(MENSAJES.desborde);
+    }
+    this.audio.efecto(res.superado ? 'sfx_resultado_superado' : 'sfx_resultado_fallido', 0.9);
+    this.audio.reproducirMusica(res.superado ? 'musica_superado' : 'musica_fallido');
+    this.mejores[n] = res.superado ? res.texto : this.mejores[n];
+    if (res.superado) {
+      this.banderas.poner(`ensayo${n}`);
+      this.alTerminarEnsayo?.(n);
+    }
+    this.ensayo = null;
+    const mensajes = { 1: 'Del caño del serpentín cae el primer frasco de esencia. Su brillo ámbar recuerda a la cerradura de la biblioteca.', 2: 'La Corona recibe su parte por el sifón. En el caño queda una segunda esencia que nadie ha reclamado.', 3: 'El elixir doble gotea, verde y claro. Ahora tienes que decidir quién lo bebe.' };
+    setTimeout(() => {
+      this.estado = 'resultado';
+      this.liberar();
+      this.ui.resultado({ ...res, titulo, mensaje: mensajes[n] }, {
+        seguir: () => { this.ui.cerrar('capa-resultado'); this.estado = 'jugando'; this.audio.reproducirMusica('musica_menu'); this.bloquear(); this.revisarMisiones(); if (n === 2 && res.superado) this.iniciarFuga(); },
+        reintentar: () => { this.ui.cerrar('capa-resultado'); this.estado = 'jugando'; this.bloquear(); this.iniciarEnsayo(n); }
+      });
+    }, res.desborde ? 1600 : 700);
+  }
+
+  iniciarFuga() {
+    this.audio.chasquidoGrave(1); this.audio.silbido(3);
+    this.jugador.sacudida = this.ajustes.reducirMovimiento ? 0 : 0.1;
+    setTimeout(() => this.ui.mensaje(MENSAJES.fuga), 400);
+  }
+
+  // ---------- Progreso ----------
+  revisarMisiones() {
+    const antes = this.misiones.actual?.id;
+    this.misiones.actualizar();
+    const ahora = this.misiones.actual;
+    if (ahora?.id !== antes) {
+      this.audio.efecto('sfx_interfaz_aceptar', 0.5);
+      if (ahora) { this.ui.aviso(ahora.acto, ahora.titulo); this.guardar(ahora.punto); }
+    }
+    this.actualizarObjetivo(ahora?.id !== this.ultimaEtapa);
+    this.ultimaEtapa = ahora?.id;
+  }
+
+  actualizarObjetivo(nuevo) {
+    const sig = this.misiones.siguiente();
+    const clave = `${this.misiones.actual?.id}:${sig?.id}`;
+    if (clave === this.claveObjetivo && !nuevo) return;
+    const cambio = clave !== this.claveObjetivo;
+    this.claveObjetivo = clave;
+    this.ui.objetivo(this.misiones.actual, sig, cambio);
+  }
+
+  revisarMejoras() {
+    const n = PAGINAS.filter((p) => this.banderas.tiene(`pagina_${p.id}`)).length;
+    const m = MEJORAS.find((x) => x.paginas === n);
+    if (m) setTimeout(() => this.ui.aviso(`Mejora: ${m.titulo}`, m.texto), 600);
+  }
+
+  puntoActual() {
+    const s = salaEn(this.jugador.posicion[0], this.jugador.posicion[2]);
+    return { vestibulo: 'vestibulo', bodega: 'bodega', biblioteca: 'biblioteca', camara: 'biblioteca' }[s] || 'salon';
+  }
+
+  guardar(punto) {
+    if (this.banderas.tiene('final')) return false;
+    return this.almacen.guardar({ banderas: this.banderas.serializar(), inventario: this.inv.serializar(), punto, tiempo: this.tiempoJuego, notas: [...this.ui.notasLeidas], mejores: this.mejores, intentos: this.intentos });
+  }
+
+  terminarJuego(eleccion) {
+    this.banderas.poner('final', eleccion);
+    this.audio.campana(0.4);
+    this.audio.reproducirMusica('musica_superado');
+    const f = FINALES[eleccion];
+    const nPag = PAGINAS.filter((p) => this.banderas.tiene(`pagina_${p.id}`)).length;
+    const e2 = this.banderas.get('esencia2');
+    const min = Math.floor(this.tiempoJuego / 60);
+    setTimeout(() => {
+      this.estado = 'final';
+      this.liberar();
+      this.ui.mostrarHud(false);
+      this.almacen.borrar();
+      this.ui.final({ titulo: f.titulo, texto: f.texto, matiz: e2 === 'corona' ? FINALES.matizCorona : e2 === 'gremio' ? FINALES.matizGremio : '', epilogo: nPag === 6 ? FINALES.epilogo : '', tiempo: `${min} min`, paginas: nPag, intentos: this.intentos }, () => { this.ui.cerrar('capa-final'); this.mostrarTitulo(); });
+    }, 1500);
+  }
+
+  relampago() {
+    if (this.ajustes.reducirMovimiento) return;
+    const l = this.escenario.luces;
+    l.luna.intensity = 6;
+    l.destellos.forEach((d) => d.material.color.setHex(0xc8dcff));
+    setTimeout(() => { l.luna.intensity = 1.1; l.destellos.forEach((d) => d.material.color.setHex(0x2b4a73)); }, 140);
+    if (this.estado === 'jugando') this.ui.destello('blanco', 0.08, 400);
+  }
+
+  animar(f) { this.animaciones.push(f); }
+
+  // ---------- Bucle ----------
+  cuadro() {
+    const dt = Math.min(0.05, this.reloj.getDelta());
+    const t = this.reloj.elapsedTime;
+    this.entrada.sondearGamepad(dt);
+    if (this.entrada.pulsada('pausa') || this.entrada.pulsadas.has('virtual:pausa')) {
+      if (this.estado === 'jugando') this.pausar(); else if (this.estado === 'pausa') this.reanudar();
+    }
+
+    if (this.estado === 'jugando') this.actualizarJuego(dt);
+    else if (this.estado === 'titulo' || this.estado === 'intro' || this.estado === 'carga') {
+      // Cámara de título: recorre despacio el salón alrededor del alambique.
+      const a = t * 0.05;
+      this.camara.position.set(Math.sin(a) * 6.5, 2.4 + Math.sin(t * 0.13) * 0.3, 2 + Math.cos(a) * 6.5);
+      this.camara.lookAt(0, 2, 0);
+      this.alambique.encender(true);
+    } else if (this.estado === 'capa' && this.capaTipo === 'nota' && this.entrada.pulsada('interactuar')) {
+      // El clic izquierdo también cierra la nota.
+      this.cerrarCapa();
+    }
+    if (this.estado !== 'titulo' && this.estado !== 'intro' && this.estado !== 'carga') this.alambique.encender(this.banderas.tiene('hornoEncendido'));
+    if (this.estado === 'jugando' && this.ensayo && this.ensayo.estado !== 'corriendo') this.ensayo = null;
+
+    // Animaciones del mundo (siempre, para que las puertas terminen de abrirse).
+    this.animaciones = this.animaciones.filter((f) => !f(dt));
+    // Velas con parpadeo.
+    for (const v of this.escenario.luces.velas) {
+      const k = 0.85 + 0.15 * Math.sin(t * 9 + v.base * 3) * Math.sin(t * 5.3 + v.base);
+      if (v.luz) v.luz.intensity = v.base * k;
+      v.llama.scale.y = 1.6 + 0.4 * k;
+    }
+    for (const e of this.escenario.emisores) e.actualizar(dt, 1);
+    for (const { e, i, tasa } of this.emisores) { e.tasa = tasa; e.actualizar(dt, i()); }
+    this.alambique.actualizar(dt, {
+      h1: this.niveles[0], h2: this.niveles[1], mando1: this.mandos[0], v1: this.valvulas[0], mando2: this.mandos[1], v2: this.valvulas[1],
+      ensayo: this.ensayoActivo ? { tanque: this.ensayo.nivel.tanques, ref: this.ensayo.referencia, tol: this.ensayo.tolerancia, eq: this.ensayo.equilibrio, anillo: PAGINAS.filter((p) => this.banderas.tiene(`pagina_${p.id}`)).length >= 4 } : null,
+      destilando: this.ensayoActivo, goteo: this.ensayoActivo && this.ensayo.dentro,
+      sifon: this.ensayoActivo && this.ensayo.perturbacionActiva,
+      cucharon: this.ensayoActivo && this.ensayo.nivel.tanques === 2 ? this.ensayo.perturbacion : 0
+    });
+    const fuego = this.banderas.tiene('hornoEncendido') || this.estado === 'titulo' ? 1 : 0;
+    const p = this.camara.position;
+    const dist = Math.hypot(p.x, p.z - 1);
+    this.audio.actualizar({
+      fuego: fuego * Math.max(0, 1 - dist / 12),
+      burbujeo: this.ensayoActivo ? Math.min(1, 0.3 + this.valvulas[0]) * Math.max(0, 1 - dist / 10) : fuego * 0.15 * Math.max(0, 1 - dist / 10),
+      vapor: this.banderas.tiene('ensayo2') && !this.banderas.tiene('fugaReparada') ? Math.max(0, 1 - Math.hypot(p.x + 8.5, p.z + 4.5) / 9) : 0,
+      sifon: this.ensayoActivo && this.ensayo.perturbacionActiva ? 1 : 0
+    });
+    this.renderer.render(this.escena, this.camara);
+    this.entrada.finCuadro();
+  }
+
+  actualizarJuego(dt) {
+    this.tiempoJuego += dt;
+    if (this.entrada.pulsada('inventario')) { this.abrirCapa('inventario'); return; }
+    if (this.entrada.pulsada('diario')) { this.abrirCapa('diario'); return; }
+
+    let consumida = false;
+    if (this.manipulando) {
+      this.actualizarVolante(dt);
+      if (this.entrada.pulsada('interactuar')) { this.soltarVolante(); consumida = true; }
+    } else {
+      const [dx, dy] = this.entrada.tomarRaton();
+      this.jugador.mirar(dx, dy);
+      this.entrada.tomarRueda();
+    }
+    this.jugador.actualizar(dt, this.entrada);
+
+    // Válvulas fuera de ensayo: el vástago sigue al mando a 0,25/s (solo visual).
+    if (!this.ensayoActivo) for (let i = 0; i < 2; i++) { const d = this.mandos[i] - this.valvulas[i]; this.valvulas[i] += Math.sign(d) * Math.min(Math.abs(d), 0.25 * dt); }
+    if (this.ensayoActivo) this.actualizarEnsayo(dt);
+
+    // Interacción.
+    if (!this.manipulando) {
+      const info = this.inter.actualizar();
+      this.ui.ayuda(info, this.ajustes.teclas.interactuar);
+      if (!consumida && this.entrada.pulsada('interactuar') && this.estado === 'jugando') {
+        const r = this.inter.usar();
+        if (r === 'soltado') this.audio.chasquidoGrave(0.3);
+      }
+    } else this.ui.ayuda(null, this.ajustes.teclas.interactuar);
+
+    // Sala actual y pistas contextuales.
+    const pos = this.jugador.posicion;
+    const sala = salaEn(pos[0], pos[2]);
+    if (sala !== this.salaActual) { if (this.salaActual) this.ui.sala(SALAS[sala].nombre); this.salaActual = sala; }
+    for (const z of this.zonas) {
+      if (this.pistas.has(z.clave) || !z.si()) continue;
+      if (pos[0] > z.min[0] && pos[0] < z.max[0] && pos[2] > z.min[1] && pos[2] < z.max[1]) {
+        this.pistas.add(z.clave);
+        this.ui.mensaje(`${z.mensaje} (${z.clave === 'agacharse' ? 'mantén C o Ctrl' : 'Espacio'})`);
+      }
+    }
+    if (pos[1] > -1 && this.jugador.cuerpo.enSuelo) this.jugador.puntoSeguro = { pos: [...pos], yaw: this.jugador.yaw };
+    this.revisarMisiones();
+  }
+}

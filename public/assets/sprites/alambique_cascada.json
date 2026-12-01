@@ -1,0 +1,29 @@
+{
+  "fuente": "alambique_columna_liquido.jpg",
+  "recorteOriginal": {
+    "left": 173,
+    "top": 176,
+    "width": 1019,
+    "height": 1317
+  },
+  "recorteAlfa": {
+    "left": 3,
+    "top": 3,
+    "width": 1015,
+    "height": 1311
+  },
+  "visores": {
+    "superior": {
+      "x": 0.40295566502463054,
+      "y": 0.15102974828375287,
+      "ancho": 0.04039408866995074,
+      "alto": 0.2440884820747521
+    },
+    "inferior": {
+      "x": 0.40295566502463054,
+      "y": 0.6231884057971014,
+      "ancho": 0.04532019704433497,
+      "alto": 0.2410373760488177
+    }
+  }
+}

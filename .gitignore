@@ -1,0 +1,37 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+*.zip
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Material del docente (no se publica)
+docs/guias/
+
+# Enlace local con el sitio de Netlify
+.netlify/
+
+# Entregables finales (ZIP e informes): se comparten aparte, no van al repositorio
+entregables/
+
+# Configuración local de Claude Code
+.claude/

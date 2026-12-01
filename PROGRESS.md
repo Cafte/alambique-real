@@ -1,0 +1,94 @@
+# PROGRESS — Alambique Real en primera persona
+
+Seguimiento de la transformación del simulador 2D (Phaser) en un juego 3D en primera persona.
+Sirve para retomar el trabajo si se interrumpe la sesión.
+
+## Estado general (30-11-2026)
+
+| Fase | Estado | Notas |
+|---|---|---|
+| 1. Auditoría y diagnóstico | Hecha | Ver «Diagnóstico» |
+| 2. Diseño: lore, narrativa, mecánicas | Hecha | `src/juego3d/datos/` |
+| 3. Controlador en primera persona | Hecha | `src/juego3d/jugador/jugador.js`, `logica/colisiones.js` |
+| 4. Entorno 3D | Hecha | `mundo/escenario.js`, `mundo/alambique.js` |
+| 5. Interacción física e inventario | Hecha | `sistemas/interaccion.js`, `logica/inventario.js` |
+| 6. Mecánicas del alambique | Hecha | `logica/ensayo.js` usa `src/modelo/` sin cambios |
+| 7. Misiones, acertijos y progresión | Hecha | `logica/misiones.js`, `logica/acertijos.js`, `mundo/historia.js` |
+| 8. Interfaz, arte y sonido | Hecha | `ui/`, `motor/audio.js`, `motor/texturas.js` |
+| 9. Integración, guardado y optimización | Hecha | `juego.js`, `logica/guardado.js` |
+| 10. Pruebas y documentación | Hecha | `test/juego3d.test.js` + recorrido en navegador |
+
+Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo_2d_2026-11-30\` (copia hecha antes de cualquier cambio; la carpeta no es un repositorio git).
+
+## Diagnóstico (fase 1)
+
+- **Propósito original:** simulador educativo «Operador de tanques» (SimJam, Universidad de Pamplona): controlar el nivel de uno o dos tanques (alambiques) no lineales, A·dh/dt = 0,4·v − 0,2·√h − q_d, con RK4 a 1/120 s, alarmas H/HH, perturbaciones (sifón escalón, cucharón senoidal) y tres niveles con criterios de aprobación.
+- **Tecnología:** Phaser 3.87 por CDN, Vite 8, MediaPipe para gestos con la cámara, 65 pruebas con `node --test`.
+- **Reutilizable sin cambios:** todo `src/modelo/` (integrador, sistema, tanques, actuador, niveles, criterios). Es la física del juego nuevo. También la música y los efectos de `public/assets/audio/`.
+- **Limitaciones que impedían la experiencia pedida:** juego 2D de pantalla fija (HMI con barras y botones), sin exploración, narrativa ni progresión más allá de tres niveles; Phaser no es un motor 3D. Por eso el juego 3D se construyó aparte en `src/juego3d/` y la versión 2D se conserva intacta y jugable en `clasico.html`.
+
+## Decisiones técnicas
+
+- **Three.js 0.187 (npm, empaquetado por Vite)** en vez de un motor completo (Babylon, PlayCanvas): el proyecto ya era web + Vite, Three es ligero, sin editor, y permite construir la torre por código. Se descartó Phaser 3D/plugins por inmaduros. Es la única dependencia nueva.
+- **Colisiones propias por cajas (AABB)** con subpasos, subida de escalones y techo al agacharse (`logica/colisiones.js`), sin motor de física: el mundo es arquitectónico y así se puede probar en Node.
+- **Lógica separada de Three.js** (`logica/`, `datos/`): colisiones, inventario, misiones, acertijos, ensayo y guardado se prueban con `node --test`.
+- **El modelo no se toca** (regla de `CLAUDE.md`): `logica/ensayo.js` reproduce el bucle de `src/juego/Simulacion.js` (actuador 0,25/s, perturbación por subpaso, alarmas con histéresis 2,4/2,3 y 2,8/2,7, desborde a 3 m, criterios de `evaluarNivel`).
+- **Estado del mundo derivado de banderas:** cada objeto interactivo se sincroniza desde las banderas; el guardado solo almacena banderas, inventario, punto de control, notas leídas, mejores marcas, intentos y tiempo.
+- **Texturas procedurales en canvas** (piedra, ladrillo, madera, cobre, latón, pergamino, lomos de libros, escala del visor, símbolos alquímicos dibujados con trazos): no hay que descargar imágenes y la estética es coherente.
+- **Audio:** se reutilizan las 5 músicas y 16 efectos del proyecto; lluvia, viento, fuego, burbujeo, vapor, sifón, pasos según superficie, campana, trinquete y truenos se sintetizan con Web Audio.
+- **Entrada:** bloqueo de puntero; si el navegador lo rechaza (iframes, navegadores embebidos) se pasa a «modo arrastre». Táctil (palanca virtual + botones) y mando (sticks, A/B/X/Y, Start).
+- **Dos páginas en Vite:** `index.html` (3D) y `clasico.html` (2D, Phaser por CDN). `base: './'` se mantiene.
+
+## Diseño (fase 2)
+
+- **Historia:** Valdeseda, invierno. La fiebre gris avanza; solo la esencia de alba la cura. El Maestro Elías Arbós, Destilador Real, desapareció y la Corona selló la Torre Ámbar. El Aprendiz (el jugador) recibe una carta suya. Descubre que el Maestro saboteó el alambique y huyó porque la Corona quería forzarlo (la esencia que toca la runa roja envenena) y monopolizar la cura.
+- **Actos:** Prólogo (entrar), Acto I (despertar el alambique + Ensayo I), Acto II (decreto real, cerradura de esencia, Tria Prima, sifón + Ensayo II), Acto III (fuga de vapor, estantería de los metales, cámara secreta, volante de salida + Ensayo III), Desenlace (decidir quién recibe el elixir).
+- **Decisiones con consecuencias:** destino de la segunda esencia (tubo neumático a la Corona o cofre del gremio) y del elixir final (Caldero Real o pozo del gremio). Dos finales, con un matiz según la segunda esencia y un epílogo secreto si se reúnen las 6 páginas.
+- **Secundarias con utilidad:** páginas del Códice (contenido educativo exacto del modelo; mejoras a 2, 4 y 6 páginas: lectura de válvulas, anillo de equilibrio h = 4·v², epílogo) y el péndulo del reloj (avisa 5 s antes de que se abra o cierre el sifón y del cambio de referencia).
+- **Acertijos:** combinación de inventario (volante + pasador; aro + radios), transporte físico (saco de carbón, frascos, elixir), diales con la Tria Prima (pista en el lienzo y el diario), válvulas de alivio por orden de presión (manómetros), libros de los metales (pista en la nota de la válvula), agacharse bajo la viga y la estantería caída, saltar por las cajas (páginas).
+
+## Problemas encontrados y soluciones
+
+- La misma pulsación de E que soltaba un volante lo volvía a agarrar en el mismo cuadro → se marca la pulsación como consumida.
+- Cerrar notas/inventario/diario con su tecla las reabría → `cerrarCapa()` consume las pulsaciones del cuadro.
+- El guardado no restauraba notas, mejores marcas ni intentos → `crearAlmacen().cargar()` los devuelve.
+- Promesas de `requestPointerLock` rechazadas sin capturar en navegadores embebidos → modo arrastre de respaldo.
+- Escena demasiado oscura → farol del jugador, hemisférica y velas más intensas; exposición 1,35.
+- Banco del taller macizo ocultaba la página II → tablero con patas y colisión aparte.
+- La estantería caída de la bodega no dejaba pasar agachado → se subió a 1,1 m.
+- Panel del ensayo tapado por el objetivo y los avisos en pantallas estrechas → se ocultan/desplazan durante el ensayo; en táctil el HUD baja bajo los botones.
+- El Ensayo III es exigente (igual que el nivel 3 original): con control PI razonable se logra 74–80 % (mínimo 70 %). Se añadió la pista «deja v₂ cerca de 0,7» en la página VI y en el mensaje de inicio.
+
+## Verificación realizada
+
+- `npm test`: **77/77** (65 originales + 12 nuevas en `test/juego3d.test.js`: colisiones, escalones, viga, inventario, acertijos, misiones, historia completa por banderas, ensayos I y II con el modelo, desborde, guardado).
+- `npm run build`: sin errores; la build de producción (`vite preview`) carga el juego 3D, los 16 efectos de audio y la versión clásica.
+- **En el navegador integrado (Chromium del entorno):**
+  - Menú principal → intro → vestíbulo con clics reales; mirar arrastrando; leer la carta apuntando y haciendo clic.
+  - Movimiento con teclas: la viga detiene al jugador de pie y deja pasar agachado; la puerta cerrada bloquea; correr; el alambique tiene colisión; saltar por la escalera de cajas hasta 1,4 m.
+  - Recorrido completo de la historia con un guion que usa los mismos interactivos del juego: los tres ensayos superados con el modelo, los tres acertijos (con un error de orden en válvulas y libros que reinicia como debe), guardar y cargar en el desenlace y pantalla final.
+  - Volante con teclado real: E agarra, D gira el mando, el vástago (actuador) llega con retraso, E suelta.
+  - Inventario (combinar con clic real), diario, pausa, ajustes (reasignar tecla, restaurar, persistencia), vista móvil con controles táctiles, avisos del péndulo durante el Ensayo II, anillo de equilibrio.
+- **No verificado:** juego con ratón capturado (el navegador del entorno no permite bloqueo de puntero; se probó el modo arrastre), mando físico, pantalla táctil real, rendimiento en equipos modestos (en este entorno: ~470 llamadas de dibujo y ~45 000 triángulos por cuadro en el salón; la calidad «Baja» reduce resolución y sombras).
+
+## Pendiente / ideas
+
+- Probar en una pantalla táctil y con un mando reales.
+- Agrupar mallas estáticas pequeñas (frascos, postes) para bajar llamadas de dibujo si hiciera falta.
+- Desplegar en Netlify cuando el grupo lo decida (`npm run build` y `npx netlify-cli deploy --prod --dir=dist --no-build`): el enlace actual apunta a la versión 2D.
+
+## Mapa de archivos del juego 3D
+
+```
+index.html                 Juego 3D (clasico.html = versión 2D original)
+src/juego3d/main.js        Arranque
+src/juego3d/juego.js       Orquestador: estados, bucle, ensayos, guardado, eventos
+src/juego3d/datos/         textos.js (historia, notas, Códice, finales), objetos.js, misiones.js
+src/juego3d/logica/        colisiones, inventario, misiones, acertijos, ensayo (modelo), guardado
+src/juego3d/motor/         texturas, audio, entrada, particulas
+src/juego3d/mundo/         kit (construcción), escenario (salas), alambique (máquina), historia (interactivos)
+src/juego3d/jugador/       controlador en primera persona
+src/juego3d/sistemas/      interacción (rayo, ranuras, transporte)
+src/juego3d/ui/            interfaz.js + estilo.css
+test/juego3d.test.js       Pruebas de la lógica 3D
+```

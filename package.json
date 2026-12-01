@@ -1,0 +1,27 @@
+{
+  "name": "juego-simulacion",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "assets": "node scripts/procesar-assets.mjs",
+    "assets:efectos": "node scripts/procesar-efectos.mjs",
+    "audio": "node scripts/procesar-audio.mjs",
+    "test": "node --test",
+    "atlas": "node scripts/crear-atlas.mjs",
+    "hojas:equipo": "python scripts/hojas_equipo.py",
+    "escenario": "python scripts/preparar_escenario.py",
+    "fondos": "python scripts/procesar_fondos.py"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "sharp": "^0.35.5",
+    "vite": "^8.3.5"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  }
+}
