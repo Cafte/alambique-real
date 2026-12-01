@@ -8,6 +8,8 @@ import { modoInstalar, instalar, alCambiar } from './instalar.js';
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = (v, d = 2) => v.toFixed(d).replace('.', ',');
+// «Tomar la llave de hierro» → «Tomar»; si el texto no empieza por un verbo («Cofre del gremio»), «Ver».
+const verboCorto = (t) => { const w = (t || '').split(/[\s—]+/)[0]; return !w ? 'Usar' : /(ar|er|ir)$/i.test(w) ? w : 'Ver'; };
 
 const ICONOS = {
   llave: '<circle cx="18" cy="24" r="8"/><path d="M26 24h20M40 24v8M46 24v6"/>',
@@ -18,6 +20,19 @@ const ICONOS = {
   radios: '<circle cx="32" cy="32" r="4"/><path d="M32 12v16M32 36v16M14 22l14 8M36 34l14 8M14 42l14-8M36 30l14-8"/>',
   aro: '<circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="16" opacity=".4"/>'
 };
+// Íconos de los botones táctiles (trazo de latón, 24×24).
+const ICONOS_TACTIL = {
+  inventario: '<path d="M5 9h14l-1.2 10.5H6.2z"/><path d="M9 9V7a3 3 0 0 1 6 0v2"/>',
+  diario: '<path d="M5 4.5h10.5A2.5 2.5 0 0 1 18 7v12.5H7.5A2.5 2.5 0 0 1 5 17z"/><path d="M5 17a2.5 2.5 0 0 1 2.5-2.5H18M9 8.5h5"/>',
+  farol: '<path d="M9 6h6l1.5 3v8.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5V9z"/><path d="M10 3.5h4M12 11c-1.2 1.4-1.2 3 0 4 1.2-1 1.2-2.6 0-4z"/>',
+  pausa: '<path d="M9 6v12M15 6v12"/>',
+  saltar: '<path d="M12 19V6M6.5 11.5 12 6l5.5 5.5"/>',
+  agacharse: '<path d="M12 5v13M6.5 12.5 12 18l5.5-5.5"/>',
+  interactuar: '<path d="M8.5 12.5V6.8a1.5 1.5 0 0 1 3 0v4.7-6.2a1.5 1.5 0 0 1 3 0v6.2-4a1.5 1.5 0 0 1 3 0v6.5c0 3.3-2.2 6-5.5 6h-.6a5.5 5.5 0 0 1-4.3-2.1L4.8 13.6a1.5 1.5 0 0 1 2.3-1.9z"/>'
+};
+const iconoTactil = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS_TACTIL[id]}</svg>`;
+const botonTactil = (accion, etiqueta) => `<button data-accion="${accion}" aria-label="${etiqueta}">${iconoTactil(accion)}<span class="et">${etiqueta}</span></button>`;
+
 const icono = (id) => `<svg viewBox="0 0 64 64" fill="none" stroke="#d6aa60" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICONOS[OBJETOS[id]?.icono] || ICONOS.aro}</svg>`;
 
 export class Interfaz {
@@ -42,14 +57,22 @@ export class Interfaz {
         <div class="sala"></div>
         <div class="subtitulo"></div>
         <div class="ensayo"><div class="fila"><h3></h3><span class="reloj"></span></div>
-          <div class="lectura"></div><div class="barra"><i></i><span class="umbral"></span></div>
+          <div class="lectura"></div>
+          <div class="banda" aria-hidden="true"><span class="zona"></span><span class="centro"></span><span class="eq"></span><span class="aguja"></span></div>
+          <div class="pureza"><span class="puntos">0</span><span class="mult">×1</span><span class="record"></span></div>
+          <div class="barra"><i></i><span class="umbral"></span></div>
           <div class="fila"><span class="criterio"></span></div><div class="estado"></div></div>
+        <div class="emergentes"></div>
+        <button class="incidencia" data-accion="atender"><span class="anillo"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="19"/></svg><b></b></span><span class="txt"><strong></strong><em></em></span></button>
         <div class="manipular"><div class="medidor"><span>Mando</span><div><i class="mando"></i></div><b class="tmando"></b></div>
           <div class="medidor"><span>Vástago (real)</span><div><i class="real"></i></div><b class="treal"></b></div>
-          <div class="teclas">Ratón ↔, rueda o <kbd>A</kbd>/<kbd>D</kbd> para girar<br><kbd>E</kbd> soltar el volante</div></div>
-        <div class="tactil"><div class="palanca"><div class="palanca-pomo"></div></div>
-          <div class="arriba"><button data-accion="inventario">Inventario</button><button data-accion="diario">Diario</button><button data-accion="farol">Farol</button><button data-accion="pausa">Pausa</button></div>
-          <div class="botones"><button data-accion="agacharse">Agachar</button><button data-accion="saltar">Saltar</button><button data-accion="interactuar">Usar</button></div></div>
+          <div class="teclas">Ratón ↔, rueda o <kbd>A</kbd>/<kbd>D</kbd> para girar<br><kbd>E</kbd> soltar el volante</div>
+          <div class="deslizador" data-tactil-propio><button class="paso" data-paso="-1" aria-label="Cerrar un poco">−</button>
+            <div class="riel"><i class="real"></i><i class="mando"></i><span class="pomo"></span><span class="marcas"></span></div>
+            <button class="paso" data-paso="1" aria-label="Abrir un poco">+</button></div></div>
+        <div class="tactil"><div class="palanca"><div class="palanca-pomo"></div><span class="palanca-et">Correr</span></div>
+          <div class="arriba">${botonTactil('inventario', 'Alforja')}${botonTactil('diario', 'Diario')}${botonTactil('farol', 'Farol')}${botonTactil('pausa', 'Pausa')}</div>
+          <div class="botones">${botonTactil('agacharse', 'Agachar')}${botonTactil('saltar', 'Saltar')}${botonTactil('interactuar', 'Usar')}</div></div>
       </div>
       <div class="destello"></div>
       <div id="capa-nota" class="capa"><div class="velo"></div><div class="papel"></div></div>
@@ -66,6 +89,7 @@ export class Interfaz {
     this.mira = $('.mira'); this.ayudaAccion = $('.ayuda-accion');
     this.objetivoEl = $('.objetivo'); this.avisosEl = $('.avisos'); this.subtituloEl = $('.subtitulo'); this.salaEl = $('.sala');
     this.ensayoEl = $('.ensayo'); this.manipEl = $('.manipular'); this.destelloEl = $('.destello');
+    this.instalarDeslizador();
     for (const capa of document.querySelectorAll('.capa .velo')) capa.addEventListener('click', () => { const id = capa.parentElement.id; if (['capa-inventario', 'capa-diario', 'capa-nota'].includes(id)) this.J.cerrarCapa(); });
   }
 
@@ -81,6 +105,32 @@ export class Interfaz {
     this.ayudaAccion.classList.toggle('visible', Boolean(texto));
     this.mira.classList.toggle('activa', Boolean(info) && info.tipo !== 'soltar');
     this.mira.classList.toggle('llevando', info?.tipo === 'soltar');
+    // En táctil el botón «Usar» dice qué va a hacer y se ilumina cuando hay algo al alcance.
+    const usar = this.usarTactil ||= $('.tactil [data-accion="interactuar"]');
+    if (usar) {
+      const verbo = this.J.manipulando ? 'Soltar' : verboCorto(texto);
+      const et = usar.querySelector('.et');
+      if (et.textContent !== verbo) et.textContent = verbo;
+      usar.classList.toggle('disponible', Boolean(texto) || Boolean(this.J.manipulando));
+    }
+  }
+
+  // Deslizador táctil del volante: arrastrar fija el mando; − y + lo mueven poco a poco (mantener repite).
+  instalarDeslizador() {
+    const riel = $('.deslizador .riel');
+    let id = null;
+    const fijar = (x) => { const r = riel.getBoundingClientRect(); this.J.fijarMandoTactil?.((x - r.left) / r.width); };
+    riel.addEventListener('pointerdown', (e) => { id = e.pointerId; riel.setPointerCapture(id); fijar(e.clientX); });
+    riel.addEventListener('pointermove', (e) => { if (e.pointerId === id) fijar(e.clientX); });
+    const fin = (e) => { if (e.pointerId === id) id = null; };
+    riel.addEventListener('pointerup', fin); riel.addEventListener('pointercancel', fin);
+    for (const b of document.querySelectorAll('.deslizador .paso')) {
+      let rep = null;
+      const paso = () => this.J.pasoMandoTactil?.(Number(b.dataset.paso) * 0.02);
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); paso(); b.classList.add('pulsado'); clearInterval(rep); rep = setInterval(paso, 110); });
+      const parar = () => { clearInterval(rep); b.classList.remove('pulsado'); };
+      b.addEventListener('pointerup', parar); b.addEventListener('pointercancel', parar); b.addEventListener('pointerleave', parar);
+    }
   }
 
   objetivo(etapa, objetivo, nuevo = false) {
@@ -146,11 +196,59 @@ export class Interfaz {
     const estado = $('.estado', el);
     estado.textContent = d.estado || '';
     estado.className = `estado ${d.claseEstado || ''}`;
+    if (d.pureza) {
+      $('.puntos', el).textContent = Math.round(d.pureza.puntos).toLocaleString('es-CO');
+      const mult = $('.mult', el);
+      if (mult.textContent !== `×${d.pureza.mult}`) { mult.textContent = `×${d.pureza.mult}`; mult.dataset.n = d.pureza.mult; mult.classList.remove('sube'); void mult.offsetWidth; mult.classList.add('sube'); }
+      $('.record', el).textContent = d.pureza.record ? `récord ${d.pureza.record.toLocaleString('es-CO')}` : '';
+    }
+    if (d.medidor) {
+      // Escala de ref ± 4·tol: la zona dorada es la banda; la clara del centro, la zona «perfecta» (racha).
+      const m = d.medidor, rango = 4 * m.tol, pos = (v) => Math.max(0, Math.min(100, 50 + (v - m.ref) / rango * 50));
+      const banda = $('.banda', el);
+      $('.zona', banda).style.cssText = `left:${pos(m.ref - m.tol)}%;right:${100 - pos(m.ref + m.tol)}%`;
+      $('.centro', banda).style.cssText = `left:${pos(m.ref - m.tol * 0.4)}%;right:${100 - pos(m.ref + m.tol * 0.4)}%`;
+      $('.aguja', banda).style.left = `${pos(m.y)}%`;
+      const eq = $('.eq', banda); eq.style.display = m.eq == null ? 'none' : 'block'; if (m.eq != null) eq.style.left = `${pos(m.eq)}%`;
+      banda.classList.toggle('fuera-abajo', m.y < m.ref - rango); banda.classList.toggle('fuera-arriba', m.y > m.ref + rango);
+      banda.classList.toggle('perfecto', Math.abs(m.y - m.ref) <= m.tol * 0.4);
+    }
+  }
+
+  // Imprevisto durante el ensayo: aviso con un anillo que se vacía; se atiende con Espacio o tocándolo.
+  incidencia(inc, tactil = false) {
+    const el = $('.incidencia');
+    if (!inc) { el.classList.remove('visible'); el.dataset.tipo = ''; return; }
+    if (el.dataset.tipo !== inc.tipo || !el.classList.contains('visible')) {
+      el.dataset.tipo = inc.tipo;
+      $('strong', el).textContent = inc.titulo;
+      $('em', el).textContent = inc.texto + (inc.tipo === 'volante' ? ` (v${inc.valvula === 1 ? '₁' : '₂'})` : '');
+      $('b', el).textContent = tactil ? '¡Toca!' : 'Espacio';
+      el.classList.add('visible');
+    }
+    const f = Math.max(0, inc.restante / inc.ventana);
+    $('circle', el).style.strokeDashoffset = `${(1 - f) * 119.4}`;
+    el.classList.toggle('urgente', f < 0.35);
+  }
+
+  // Texto que sube y se desvanece (bonos, racha, avisos breves).
+  emergente(texto, tipo = 'bono') {
+    const cont = $('.emergentes');
+    const el = document.createElement('div');
+    el.className = `emergente ${tipo}`;
+    el.textContent = texto;
+    cont.append(el);
+    setTimeout(() => el.remove(), 1700);
+    while (cont.children.length > 3) cont.firstChild.remove();
   }
 
   manipular(d) {
+    this.hud.classList.toggle('manipulando', Boolean(d));
     if (!d) { this.manipEl.classList.remove('visible'); return; }
     this.manipEl.classList.add('visible');
+    $('.deslizador .mando', this.manipEl).style.width = `${d.mando * 100}%`;
+    $('.deslizador .real', this.manipEl).style.width = `${d.real * 100}%`;
+    $('.deslizador .pomo', this.manipEl).style.left = `${d.mando * 100}%`;
     $('.mando', this.manipEl).style.width = `${d.mando * 100}%`;
     $('.real', this.manipEl).style.width = `${d.real * 100}%`;
     $('.tmando', this.manipEl).textContent = num(d.mando);
@@ -287,8 +385,11 @@ export class Interfaz {
       alarmaHH: 'La esencia tocó la runa roja (2,8 m): la Corona lo considera envenenada. Mantente lejos de las runas aunque vuelvas a la banda.',
       criterio: 'El nivel pasó demasiado tiempo fuera de la banda dorada. Busca la apertura de equilibrio (h = 4·v²) y haz correcciones pequeñas.'
     };
+    const e = r.estrellas || { total: 0 };
+    const estrellas = r.superado ? `<div class="estrellas">${[['Superado', true], ['Reflejos', e.reflejos], ['Maestría ×5', e.maestria]].map(([t, si], i) => `<span class="${si ? 'si' : ''}" style="--i:${i}">★<small>${t}</small></span>`).join('')}</div>
+      <p class="puntuacion">Pureza <b>${(r.puntos || 0).toLocaleString('es-CO')}</b>${r.nuevoRecord ? ' · <em>¡nuevo récord!</em>' : r.record ? ` · récord ${r.record.toLocaleString('es-CO')}` : ''}</p>` : '';
     panel.innerHTML = r.superado
-      ? `<span class="kicker">Ensayo superado</span><h2 class="bien">${esc(r.titulo)}</h2><p>${esc(r.texto)}.</p><p>${esc(r.mensaje || '')}</p><div class="acciones"><button class="boton" data-a="seguir">Continuar</button></div>`
+      ? `<span class="kicker">Ensayo superado</span><h2 class="bien">${esc(r.titulo)}</h2>${estrellas}<p>${esc(r.texto)}.</p><p>${esc(r.mensaje || '')}</p><div class="acciones"><button class="boton" data-a="seguir">Continuar</button></div>`
       : `<span class="kicker">Ensayo fallido</span><h2 class="mal">${esc(r.titulo)}</h2><p>${esc(r.texto)}.</p><p class="consejo">${esc(consejos[r.motivo] || '')}</p><div class="acciones"><button class="boton" data-a="reintentar">Reintentar ahora</button><button class="boton" data-a="seguir">Volver a la sala</button></div>`;
     panel.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => acciones[b.dataset.a]());
     this.abrir('capa-resultado');

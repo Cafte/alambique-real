@@ -32,7 +32,7 @@ export function crearAlmacen(storage) {
         const d = JSON.parse(s.getItem(CLAVE) || 'null');
         if (!d || d.version !== VERSION_GUARDADO || typeof d.banderas !== 'object') return null;
         return { banderas: d.banderas || {}, inventario: Array.isArray(d.inventario) ? d.inventario : [], punto: d.punto || 'vestibulo', tiempo: Number(d.tiempo) || 0, fecha: d.fecha,
-          notas: Array.isArray(d.notas) ? d.notas : [], mejores: d.mejores && typeof d.mejores === 'object' ? d.mejores : {}, intentos: Number(d.intentos) || 0 };
+          notas: Array.isArray(d.notas) ? d.notas : [], mejores: d.mejores && typeof d.mejores === 'object' ? d.mejores : {}, records: d.records && typeof d.records === 'object' ? d.records : {}, intentos: Number(d.intentos) || 0 };
       } catch { return null; }
     },
     hay() { return this.cargar() !== null; },

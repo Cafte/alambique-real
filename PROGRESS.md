@@ -84,6 +84,11 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
   - Inventario (combinar con clic real), diario, pausa, ajustes (reasignar tecla, restaurar, persistencia), vista móvil con controles táctiles, avisos del péndulo durante el Ensayo II, anillo de equilibrio.
 - **No verificado:** juego con ratón capturado (el navegador del entorno no permite bloqueo de puntero; se probó el modo arrastre), mando físico, pantalla táctil real, rendimiento en equipos modestos (en este entorno: ~470 llamadas de dibujo y ~45 000 triángulos por cuadro en el salón; la calidad «Baja» reduce resolución y sombras).
 
+## Ensayo con pureza, racha e imprevistos
+
+- `src/juego3d/logica/pureza.js` (probado en `test/pureza.test.js`): puntos por cercanía al objetivo, racha ×1–×5, imprevistos (vapor, volante que cede, gota dorada) atendidos con Espacio / A / tocar el aviso, estrellas (superado, reflejos, maestría) y récord por ensayo (`records` en el guardado). No cambia el modelo ni el criterio para superar el ensayo; el único efecto sobre la planta es que el volante resbala 0,06 si se ignora ese imprevisto.
+- Controles táctiles rehechos: íconos, vibración, palanca visible que corre a fondo, «Usar» con verbo, deslizador del volante con − y +.
+
 ## App instalable (PWA)
 
 - `public/manifest.webmanifest`, `public/sw.js`, íconos en `public/iconos/` (`npm run iconos`), lógica en `src/juego3d/ui/instalar.js` y botón «Instalar en el dispositivo» en el menú principal. Si se cambian archivos de `public/` sin hash y se quiere forzar su renovación, subir la versión `CACHE` de `sw.js`.
@@ -104,7 +109,7 @@ index.html                 Juego 3D (clasico.html = versión 2D original)
 src/juego3d/main.js        Arranque
 src/juego3d/juego.js       Orquestador: estados, bucle, ensayos, guardado, eventos
 src/juego3d/datos/         textos.js (historia, notas, Códice, finales), objetos.js, misiones.js
-src/juego3d/logica/        colisiones, inventario, misiones, acertijos, ensayo (modelo), guardado
+src/juego3d/logica/        colisiones, inventario, misiones, acertijos, ensayo (modelo), pureza (racha e imprevistos), guardado
 src/juego3d/motor/         texturas, audio, entrada, particulas
 src/juego3d/mundo/         kit (construcción), escenario (salas), alambique (máquina), historia (interactivos)
 src/juego3d/jugador/       controlador en primera persona

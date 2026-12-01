@@ -88,6 +88,7 @@ export class Entrada {
     if (accion === 'interactuar' && this.abajo.has('Mouse0')) return true;
     // Ctrl ya no agacha: Ctrl+W (avanzar) cerraba la pestaña del navegador. Agacharse es C.
     if (accion === 'agacharse' && this.tactilAgachado) return true;
+    if (accion === 'correr' && this.tactilCorre) return true;
     if (accion === 'avanzar' && this.abajo.has('ArrowUp')) return true;
     if (accion === 'retroceder' && this.abajo.has('ArrowDown')) return true;
     if (accion === 'izquierda' && this.abajo.has('ArrowLeft')) return true;
@@ -160,26 +161,42 @@ export class Entrada {
   }
 
   // ---------- Táctil ----------
+  // Palanca a la izquierda (siempre visible en reposo; se recoloca donde se apoya el pulgar y,
+  // empujada hasta el borde, corre), mirar arrastrando en el resto de la pantalla y botones con
+  // respuesta visual y vibración. Los elementos con [data-tactil-propio] (el deslizador del
+  // volante) manejan sus propios toques con eventos de puntero.
   instalarTactil(raiz) {
     if (!this.esTactil) return;
     raiz.classList.add('tactil-activo');
     const palanca = raiz.querySelector('.palanca'), pomo = raiz.querySelector('.palanca-pomo');
     let idPalanca = null, idMirar = null, origen = null, ultimo = null;
+    const botones = new Map();
     const radio = 56;
+    const vibrar = (ms) => { try { navigator.vibrate?.(ms); } catch { /* sin vibración */ } };
+    const soltarPalanca = () => {
+      idPalanca = null; this.tactil.x = this.tactil.y = 0; this.tactilCorre = false;
+      pomo.style.transform = ''; palanca.style.transform = ''; palanca.classList.remove('visible', 'corre');
+    };
     raiz.addEventListener('touchstart', (e) => {
       for (const t of e.changedTouches) {
+        if (t.target.closest?.('[data-tactil-propio]')) continue;
         const boton = t.target.closest?.('[data-accion]');
         if (boton) {
           const a = boton.dataset.accion;
-          if (a === 'agacharse') this.tactilAgachado = !this.tactilAgachado;
+          boton.classList.add('pulsado');
+          botones.set(t.identifier, boton);
+          vibrar(a === 'atender' ? 30 : 12);
+          if (a === 'agacharse') { this.tactilAgachado = !this.tactilAgachado; boton.classList.toggle('activo', this.tactilAgachado); }
           else if (a === 'saltar') { this.pulsadas.add(this.tecla('saltar')); this.abajo.add(this.tecla('saltar')); setTimeout(() => this.abajo.delete(this.tecla('saltar')), 120); }
           else { this.virtual(a); if (a === 'interactuar') { this.abajo.add('Mouse0'); this.botonTactil = t.identifier; } }
           continue;
         }
-        if (t.clientX < innerWidth * 0.4 && idPalanca === null) { idPalanca = t.identifier; origen = [t.clientX, t.clientY]; palanca.style.transform = `translate(${t.clientX - 70}px, ${t.clientY - 70}px)`; palanca.classList.add('visible'); }
-        else if (idMirar === null) { idMirar = t.identifier; ultimo = [t.clientX, t.clientY]; }
+        if (t.clientX < innerWidth * 0.4 && idPalanca === null && !raiz.classList.contains('manipulando')) {
+          idPalanca = t.identifier; origen = [t.clientX, t.clientY];
+          palanca.style.transform = `translate(${t.clientX - 70}px, ${t.clientY - 70}px)`; palanca.classList.add('visible');
+        } else if (idMirar === null) { idMirar = t.identifier; ultimo = [t.clientX, t.clientY]; }
       }
-      e.preventDefault();
+      if (e.cancelable && ![...e.changedTouches].every((t) => t.target.closest?.('[data-tactil-propio]'))) e.preventDefault();
     }, { passive: false });
     raiz.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
@@ -188,19 +205,25 @@ export class Entrada {
           const l = Math.hypot(dx, dy); if (l > radio) { dx *= radio / l; dy *= radio / l; }
           pomo.style.transform = `translate(${dx}px, ${dy}px)`;
           this.tactil.x = dx / radio; this.tactil.y = -dy / radio;
+          // Empujar la palanca hasta el borde hacia delante = correr.
+          const corre = l >= radio * 0.95 && this.tactil.y > 0.5;
+          if (corre !== Boolean(this.tactilCorre)) { this.tactilCorre = corre; palanca.classList.toggle('corre', corre); if (corre) vibrar(8); }
         } else if (t.identifier === idMirar) {
           this.dx += (t.clientX - ultimo[0]) * 2.2; this.dy += (t.clientY - ultimo[1]) * 2.2; ultimo = [t.clientX, t.clientY];
         }
       }
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     }, { passive: false });
     const fin = (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === idPalanca) { idPalanca = null; this.tactil.x = this.tactil.y = 0; pomo.style.transform = ''; palanca.classList.remove('visible'); }
+        if (t.identifier === idPalanca) soltarPalanca();
         if (t.identifier === idMirar) idMirar = null;
         if (t.identifier === this.botonTactil) { this.abajo.delete('Mouse0'); this.botonTactil = null; }
+        const b = botones.get(t.identifier);
+        if (b) { b.classList.remove('pulsado'); botones.delete(t.identifier); }
       }
     };
     raiz.addEventListener('touchend', fin); raiz.addEventListener('touchcancel', fin);
+    this.soltarPalancaTactil = soltarPalanca;
   }
 }
