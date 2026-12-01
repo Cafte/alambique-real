@@ -84,7 +84,13 @@ Respaldo íntegro del proyecto anterior: `C:\simjam-alambique-real-main\respaldo
   - Inventario (combinar con clic real), diario, pausa, ajustes (reasignar tecla, restaurar, persistencia), vista móvil con controles táctiles, avisos del péndulo durante el Ensayo II, anillo de equilibrio.
 - **No verificado:** juego con ratón capturado (el navegador del entorno no permite bloqueo de puntero; se probó el modo arrastre), mando físico, pantalla táctil real, rendimiento en equipos modestos (en este entorno: ~470 llamadas de dibujo y ~45 000 triángulos por cuadro en el salón; la calidad «Baja» reduce resolución y sombras).
 
+## App instalable (PWA)
+
+- `public/manifest.webmanifest`, `public/sw.js`, íconos en `public/iconos/` (`npm run iconos`), lógica en `src/juego3d/ui/instalar.js` y botón «Instalar en el dispositivo» en el menú principal. Si se cambian archivos de `public/` sin hash y se quiere forzar su renovación, subir la versión `CACHE` de `sw.js`.
+
 ## Pendiente / ideas
+
+- Probar la instalación en un Android y un iPhone reales.
 
 - Probar en una pantalla táctil y con un mando reales.
 - Agrupar mallas estáticas pequeñas (frascos, postes) para bajar llamadas de dibujo si hiciera falta.

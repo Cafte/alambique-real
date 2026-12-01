@@ -1962,3 +1962,13 @@ en el movil no hagarra el tactil o se alos botones sirven pero mover la camara n
 - Causa: `#hud` tenía `pointer-events: none` y la regla que lo activaba en táctil («.tactil-activo #hud») no coincidía nunca (la clase está en el mismo #hud). Los toques fuera de los botones caían en el lienzo, sin control táctil: ni mirar ni la palanca funcionaban en un teléfono real.
 - Corregido en `src/juego3d/ui/estilo.css` (`#hud.tactil-activo` con `pointer-events: auto` y `touch-action: none`; botones con `touch-action: manipulation`).
 - Verificado en vista móvil con toques enviados al elemento bajo el dedo (`elementFromPoint`): mirar, palanca, dos dedos a la vez, botones, notas y título. `npm test` 77/77 y `npm run build` sin errores.
+
+## 102. Instalar el juego en el teléfono
+
+```
+puede shacer que en mobil s epueda descargar  en el escrkitorio en e,l cel
+```
+
+- El juego 3D es ahora una app instalable (PWA): `public/manifest.webmanifest` (pantalla completa, horizontal, colores de la torre), íconos en `public/iconos/` generados con `npm run iconos` desde `arte_fuente/icono_app.svg`, y `public/sw.js` (caché para abrir rápido y jugar sin conexión una vez visitado; solo se registra en producción).
+- `src/juego3d/ui/instalar.js` y botón «Instalar en el dispositivo» en el menú principal: en Android/Chrome abre el aviso del navegador; en iPhone explica «Compartir → Añadir a pantalla de inicio». Si ya se abrió como app, el botón no aparece.
+- Verificado con `npm run preview`: service worker activo, manifiesto e íconos cargan (200) y el botón aparece en el menú. `npm test` 77/77 y `npm run build` sin errores. Sin probar en un teléfono real.

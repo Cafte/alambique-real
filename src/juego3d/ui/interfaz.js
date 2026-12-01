@@ -3,6 +3,7 @@
 import { OBJETOS } from '../datos/objetos.js';
 import { NOTAS, PAGINAS, MEJORAS } from '../datos/textos.js';
 import { ACCIONES, NOMBRES_ACCION, nombreTecla } from '../motor/entrada.js';
+import { modoInstalar, instalar, alCambiar } from './instalar.js';
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -245,9 +246,19 @@ export class Interfaz {
         <li><button data-a="nueva">Nueva partida</button></li>
         <li><button data-a="ajustes">Ajustes</button></li>
         <li><button data-a="clasico">Versión clásica 2D<small>El simulador original del laboratorio SimJam</small></button></li>
+        ${modoInstalar() ? `<li><button data-instalar>Instalar en el dispositivo<small>${modoInstalar() === 'ios' ? 'Añádelo a la pantalla de inicio' : 'Como app, a pantalla completa y sin conexión'}</small></button></li>` : ''}
       </ul>
       <p class="pie">SimJam · Modelado y Simulación de Sistemas Continuos · Grupo 1<br>Ratón y teclado, mando o pantalla táctil. Se recomiendan auriculares.</p>`;
     t.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { this.J.audio.iniciar(); this.J.audio.efecto('sfx_interfaz_aceptar', 0.6); acciones[b.dataset.a](); });
+    const bInst = t.querySelector('[data-instalar]');
+    if (bInst) bInst.onclick = async () => {
+      this.J.audio.efecto('sfx_interfaz_aceptar', 0.6);
+      if (modoInstalar() === 'ios') bInst.querySelector('small').textContent = 'En Safari: botón Compartir (□↑) → «Añadir a pantalla de inicio»';
+      else await instalar();
+    };
+    // Si el navegador ofrece instalar después de dibujar el menú, se vuelve a dibujar.
+    this._quitarInstalar?.();
+    this._quitarInstalar = alCambiar(() => { if (this.J.estado === 'titulo') this.titulo({ hayPartida, fecha }, acciones); });
     this.abrir('capa-titulo');
     t.querySelector('button').focus({ preventScroll: true });
   }
